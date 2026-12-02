@@ -12,3 +12,7 @@ Calculadora multiproducto basada en nodos geográficos y arcos de transporte. In
 El cálculo de servicios utiliza estimaciones explícitas y ajustables. Las recomendaciones de mango proceden de AGROSAVIA–RAP-E (2025), DOI 10.21930/agrosavia.manual.7408041. SICE-TAC sirve como referencia metodológica, no como resultado oficial.
 
 Documentación: docs/modelo-agrologistico.md. El motor anterior se conserva para regresión en legacy-mango.html. Ejecutar npm test para validar motores y controles. Para uso local: python3 -m http.server 5173.
+
+## Interfaz
+
+Diseño visual inspirado en los principios de claridad, jerarquía y accesibilidad de Apple HIG, con logotipo y colores RAP-E. Cinco pasos, superficies neutras, controles nativos, mapa visible y colores de nodos/tramos conservados. Adaptación desde 320 px y soporte para movimiento reducido. La capa visual no modifica el motor, rutas, almacenamiento ni lógica de la operación.

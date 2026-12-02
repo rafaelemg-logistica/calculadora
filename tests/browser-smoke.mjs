@@ -12,6 +12,24 @@ try{
  browser=await chromium.launch({headless:true});
  const page=await browser.newPage({viewport:{width:1440,height:1000}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ async function auditLayout(stage){
+  for(const width of [320,390,768,1024,1440]){
+   await page.setViewportSize({width,height:900});
+   await page.waitForTimeout(90);
+   const layout=await page.evaluate(()=>({
+    overflow:document.documentElement.scrollWidth>innerWidth+2,
+    mapWidth:document.querySelector('#map').getBoundingClientRect().width,
+    mapHeight:document.querySelector('#map').getBoundingClientRect().height,
+    active:document.querySelectorAll('#steps button.active').length,
+    logo:document.querySelector('header img').naturalWidth
+   }));
+   assert.equal(layout.overflow,false,stage+' horizontal overflow at '+width);
+   assert.ok(layout.mapWidth>200&&layout.mapHeight>250,stage+' map geometry at '+width);
+   assert.equal(layout.active,1);
+   assert.ok(layout.logo>0);
+  }
+  await page.setViewportSize({width:1440,height:1000});
+ }
  const cors={'access-control-allow-origin':'*'};
  const json=(route,value)=>route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify(value)});
  await page.route('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/**',async route=>{
@@ -40,6 +58,8 @@ try{
  await page.locator('#map.leaflet-container').waitFor();
  assert.equal(await page.title(),'Calculadora Agrologística · RAP-E Región Central');
  await page.waitForFunction(()=>document.querySelector('header img').naturalWidth>0);
+ await auditLayout('Producto');
+ assert.equal(await page.locator('#steps button').count(),5);
  assert.equal(await page.locator('[data-op="packageCount"]').inputValue(),'');
  await page.locator('[data-op="packageKg"]').fill('20');
  await page.locator('[data-op="packageCount"]').fill('275');
@@ -71,6 +91,7 @@ try{
  await page.locator('[data-remove="'+extra+'"]').click();
  await page.waitForFunction(()=>document.querySelectorAll('#route-options select').length===2);
  assert.equal((await saved()).nodes.length,3);
+ await auditLayout('Ruta');
  await page.locator('#next').click();
  await page.locator('[data-edit-node="'+mid+'"]').click();
  assert.match(await page.locator('.editor-heading').innerText(),/Acopio/);
@@ -86,6 +107,7 @@ try{
  await page.locator('[data-edit-node="destination"]').click();
  assert.match(await page.locator('.editor-heading').innerText(),/Destino/);
  await page.locator('#service-picker').selectOption('frio');
+ await auditLayout('Servicios');
  await page.locator('#next').click();
  assert.equal(await page.locator('#service-picker').count(),0);
  await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
@@ -93,6 +115,7 @@ try{
  await page.locator('[data-op="leg:origin>'+mid+':tollMode"]').selectOption('manual');
  assert.equal(await page.locator('[data-edit-leg="origin>'+mid+'"]').getAttribute('aria-pressed'),'true');
  await page.locator('[data-op="leg:origin>'+mid+':manualOut"]').fill('12000');
+ await auditLayout('Transporte');
  await page.locator('#next').click();
  assert.equal(await page.locator('#export').count(),0);
  await page.locator('#results .metric strong').first().waitFor();
@@ -102,6 +125,10 @@ try{
  assert.notEqual(initial,alternative);
  const snapshot=await saved();
  await page.locator('#advanced-open').click();
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.locator('#advanced').isVisible());
+ assert.ok(await page.locator('#advanced-apply').isVisible());
+ await page.setViewportSize({width:1440,height:1000});
  await page.locator('[data-param="nodeCosts.loadingPerKg"]').fill('50');
  await page.locator('#advanced-apply').click();
  const changed=await page.locator('#results .metric strong').first().innerText();
@@ -113,6 +140,7 @@ try{
  assert.equal(final.packageKg,20);assert.equal(final.packageCount,275);assert.equal(final.quantity,5500);
  assert.equal(final.nodes[1].services[0].addedKg,1000);
  assert.match(await page.locator('#results').innerText(),/6\.500|6500/);
+ await auditLayout('Resultado');
  await page.setViewportSize({width:390,height:844});
  await page.waitForTimeout(150);
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
