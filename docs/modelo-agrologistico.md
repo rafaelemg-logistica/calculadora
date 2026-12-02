@@ -4,7 +4,7 @@
 
 | Entidad | Atributos | Regla |
 |---|---|---|
-| Producto | nombre, kg netos, madurez (mango), empaque, recuperación | Mango es plantilla; otros productos usan parámetros propios. |
+| Producto | nombre, tipo de empaque, kg netos por unidad, número de unidades, madurez (mango), recuperación | Mango es plantilla; otros productos usan parámetros propios. |
 | Nodo | id estable, rol, coordenadas, posición, servicios ordenados | Origen y destino obligatorios; hasta diez intermedios editables. |
 | Servicio | categoría, tarifa COP, unidad (kg/lote/kg-día), costo fijo, horas, descarte, adición de kg | Se cobra sobre su entrada; la adición solo se admite en consolidación del mismo producto. |
 | Tramo | IDs origen/destino, alternativa vial, vehículo, conservación, peajes, merma | Ruta de ida y consulta independiente de regreso. |
@@ -36,3 +36,7 @@ Transporte generalizado: combustible según perfil de terreno y peso, partes, ll
 Producto → ruta y nodos → servicios y transporte → resultado. El mapa permanece visible y se recalcula al crear, mover, eliminar, reordenar o seleccionar alternativa. Los parámetros avanzados se editan en un diálogo local y se aplican sin resetear nodos ni elecciones. Estado guardado en el navegador. Resultado por nodo/tramo, balance físico y económico, retorno y exportación JSON.
 
 Se conserva la aplicación anterior en legacy-mango.html y sus pruebas para no perder comparabilidad histórica. Las pruebas nuevas cubren balance, selección, costos por tramo, retorno, empaques, tarifas, rutas aproximadas y presencia de activos. La validación automática no certifica servicios externos, vigencia de peajes, costos reales ni factibilidad de vías para camiones.
+
+## Despacho por unidades de empaque
+
+La entrada principal es el tipo de empaque, los kg netos reales por unidad (hasta su capacidad técnica) y el número entero de unidades. La capacidad de catálogo es un límite, no la cantidad efectivamente empacada. Q = N × q; tara = N × tara unitaria; bruto = Q + tara; volumen = N × largo × ancho × alto. El motor conserva las N unidades declaradas; para dimensionar la flota usa q real más tara por unidad, volumen y apilamiento. Si un servicio cambia la masa, se estima un reacomodo de la carga a razón de q kg/unidad. La merma durante un arco no elimina los empaques físicos. El modelo considera una presentación homogénea por despacho; los kg por unidad representan su contenido medio. La migración de operaciones anteriores conserva kg y número de empaques estimados, sin alterar nodos o tarifas. Cambiar parámetros no cambia silenciosamente el contenido declarado.
