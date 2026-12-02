@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {newOperation,node,newService,legKey,planOperation,calculateAgro,effectivePackaging,SERVICES} from '../src/agro-engine.js';
+import {newOperation,node,newService,legKey,planOperation,calculateAgro,effectivePackaging,dispatchFromPackages,migrateDispatch,SERVICES} from '../src/agro-engine.js';
 const point=(n,lat,lng,name)=>Object.assign(n,{lat,lng,name});
 const leg=(km,h)=>({source:'osrm',distanceKm:km,durationMin:h*60,coordinates:[[4,-74],[4.2,-74.1],[4.5,-74.2]]});
 function model(n=2){
- const op=newOperation();op.quantity=5500;op.rejectPct=0;
+ const op=newOperation();op.packageKg=20;op.packageCount=275;op.rejectPct=0;
  point(op.nodes[0],4,-74,'A');point(op.nodes[1],5,-73,'B');
  for(let i=0;i<n-2;i++)op.nodes.splice(-1,0,point(node('mid'+i,'intermedio'),4.2+i*.2,-73.8+i*.2,'M'+i));
  const routes=Object.fromEntries(op.nodes.slice(0,-1).map((a,i)=>[legKey(a,op.nodes[i+1]),{outbound:leg(100,2),returning:leg(110,2.2)}]));
@@ -57,7 +57,7 @@ test('Mango maduro respeta 10 kg, producto genérico usa capacidad propia',()=>{
  op.product='generic';op.customProduct='Papa';assert.equal(effectivePackaging(op).capacityKg,20);
 });
 test('Peajes manuales por dirección y tramo se multiplican por flota',()=>{
- const {op,routes}=model(3);op.quantity=14000;op.legs['origin>mid0']={tollMode:'manual',manualOut:80000,manualBack:60000};
+ const {op,routes}=model(3);op.packageCount=700;op.legs['origin>mid0']={tollMode:'manual',manualOut:80000,manualBack:60000};
  const r=calculateAgro(op,routes);
  assert.equal(r.totalVehicles,3);assert.equal(r.legs[0].outbound.tolls,240000);assert.equal(r.legs[0].returning.tolls,180000);
 });
@@ -87,4 +87,34 @@ test('Pantalla pública usa logo adjunto y módulo general; todos los controles 
  for(const id of [...js.matchAll(/\$\('([a-zA-Z][\w-]+)'\)/g)].map(x=>x[1]))assert.ok(ids.has(id),'Falta '+id);
  const logo=readFileSync(new URL('../assets/logo-rape.webp',import.meta.url));
  assert.equal(logo.toString('ascii',0,4),'RIFF');assert.equal(logo.toString('ascii',8,12),'WEBP');
+});
+
+test('Despacho por unidades conserva el número real de empaques y calcula tara y volumen',()=>{
+ const {op,routes}=model();op.packageKg=12.5;op.packageCount=275;op.quantity=999;
+ const d=dispatchFromPackages(op),r=calculateAgro(op,routes);
+ close(d.netKg,3437.5);assert.equal(r.initialUnits,275);assert.equal(r.legs[0].units,275);
+ close(r.initialGrossKg,3437.5+275*1.9);close(r.initialVolumeM3,275*.6*.4*.25);
+ assert.equal(r.returnedUnits,275);
+});
+test('Peso unitario y número de unidades son entradas obligatorias y válidas',()=>{
+ const {op,routes}=model();op.packageKg=21;assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
+ op.packageKg=15;op.packageCount=1.5;assert.throws(()=>calculateAgro(op,routes),/entero/);
+ op.packageCount=0;assert.throws(()=>calculateAgro(op,routes),/rango/);
+ op.packageCount=2;op.ripeness='maduro';assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
+});
+test('Migración de operaciones antiguas conserva masa y número de empaques estimado',()=>{
+ const {op}=model();delete op.packageKg;delete op.packageCount;op.quantity=5501;
+ const nodes=structuredClone(op.nodes);migrateDispatch(op);
+ assert.equal(op.packageCount,276);close(dispatchFromPackages(op).netKg,5501);assert.deepEqual(op.nodes,nodes);
+});
+test('Capacidad por peso y volumen usa unidades físicas aunque estén parcialmente llenas',()=>{
+ const {op,routes}=model();op.product='generic';op.customProduct='Papa';op.packageKg=5;op.packageCount=600;
+ const r=calculateAgro(op,routes);assert.equal(r.legs[0].units,600);assert.ok(r.totalVehicles>1);
+ assert.equal(r.returnedUnits,600);close(r.initialKg,3000);
+});
+test('Editar capacidad de catálogo no cambia el peso efectivo declarado',()=>{
+ const {op,routes}=model();op.packageKg=12;op.packageCount=100;
+ const before=calculateAgro(op,routes);op.parameters.packaging[0].capacityKg=18;
+ const after=calculateAgro(op,routes);close(before.initialKg,after.initialKg);assert.equal(after.initialUnits,100);
+ op.parameters.packaging[0].capacityKg=11;assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
 });

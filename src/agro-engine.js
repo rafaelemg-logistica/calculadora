@@ -31,7 +31,7 @@ export const serviceById=id=>SERVICES.find(s=>s.id===id);
 export const legKey=(a,b)=>a.id+'>'+b.id;
 export const node=(id,role)=>({id,role,name:'',lat:null,lng:null,services:[]});
 export function newOperation(parameters=legacyDefaults().parameters){
- return {product:'mango',customProduct:'',quantity:null,ripeness:'verde',packagingId:'canastilla',
+ return {product:'mango',customProduct:'',quantity:null,packageKg:null,packageCount:null,ripeness:'verde',packagingId:'canastilla',
  packagingIncluded:true,returnPackaging:true,returnShare:100,mode:'continuo',vehicleId:'C2',
  preservation:'ambiente',rejectPct:2.3,nodes:[node('origin','origen'),node('destination','destino')],
  legs:{},parameters:structuredClone(parameters)};
@@ -48,11 +48,32 @@ export function effectivePackaging(op){
  return {...p,capacityKg:op.product==='mango'?Math.min(p.capacityKg,op.ripeness==='maduro'?10:20):p.capacityKg};
 }
 const num=(v,label,min=0,max=Infinity)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error(label+' fuera del rango válido.');return v;};
+// Los campos de empaque son la fuente de verdad; quantity es solo un total derivado.
+export function dispatchFromPackages(op){
+ const box=effectivePackaging(op);
+ const kgPerPackage=num(op.packageKg,'Peso neto por unidad de empaque',.001,box.capacityKg);
+ const units=num(op.packageCount,'Número de unidades de empaque',1,10000000);
+ if(!Number.isInteger(units))throw Error('El número de unidades de empaque debe ser un entero positivo.');
+ const netKg=num(kgPerPackage*units,'Peso neto total',.001,10000000);
+ return {units,kgPerPackage,netKg,grossKg:netKg+units*box.tareKg,volumeM3:units*box.lengthM*box.widthM*box.heightM,box:{...box,capacityKg:kgPerPackage}};
+}
+export function migrateDispatch(op){
+ // Operaciones anteriores guardaban kg netos: recuperar el número estimado de cajas y
+ // su peso medio sin alterar la masa, los nodos ni los parámetros existentes.
+ if(!Object.hasOwn(op,'packageKg')&&!Object.hasOwn(op,'packageCount')){
+  const limit=effectivePackaging(op).capacityKg;
+  if(Number.isFinite(op.quantity)&&op.quantity>0){
+   op.packageCount=Math.ceil(op.quantity/limit-1e-10);
+   op.packageKg=op.quantity/op.packageCount;
+  }else{op.packageKg=null;op.packageCount=null;}
+ }
+ return op;
+}
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const pct=(v,label)=>num(v,label,0,100)/100;
 export function validateOperation(op){
  validateParameters(op.parameters);
- num(op.quantity,'Cantidad',.001,10000000);
+ dispatchFromPackages(op);
  if(!Array.isArray(op.nodes)||op.nodes.length<2||op.nodes.length>12||new Set(op.nodes.map(n=>n.id)).size!==op.nodes.length)
   throw Error('La ruta debe contener entre 2 y 12 nodos distintos.');
  if(op.nodes[0].role!=='origen'||op.nodes.at(-1).role!=='destino'||op.nodes.slice(1,-1).some(n=>n.role!=='intermedio'))throw Error('Orden de nodos inválido.');
@@ -79,8 +100,8 @@ function nodeFlow(n,input){
 }
 export function planOperation(op){
  validateOperation(op);
- const box=effectivePackaging(op);
- let kg=op.quantity;
+ const dispatch=dispatchFromPackages(op),box=dispatch.box;
+ let kg=dispatch.netKg;
  const nodes=[],legs=[];
  for(let i=0;i<op.nodes.length;i++){
   const n=op.nodes[i];
@@ -93,13 +114,13 @@ export function planOperation(op){
   const preservation=settings.preservation??op.preservation;
   if(!['ambiente','refrigerado'].includes(preservation))throw Error('Conservación no válida');
   if(preservation==='refrigerado'&&!vehicle.coldCapable)throw Error('El vehículo no admite refrigeración');
-  const cap=vehicleCapacity(box,vehicle),units=Math.ceil(kg/box.capacityKg-1e-10);
+  const cap=vehicleCapacity(box,vehicle),units=kg===dispatch.netKg?dispatch.units:Math.max(0,Math.ceil(kg/box.capacityKg-1e-10));
   const transitLoss=kg*pct(settings.transitLossPct??0,'Merma en tránsito');
   legs.push({key,from:n.id,to:op.nodes[i+1].id,kg,transitLoss,units,vehicle,preservation,capacity:cap.unitsPerVehicle,required:Math.ceil(units/cap.unitsPerVehicle),settings});
   kg-=transitLoss;
  }
  const fleet=op.mode==='continuo'?Math.max(...legs.map(l=>l.required)):null;
- return {nodes,legs,fleet,box,acceptedKg:kg};
+ return {nodes,legs,fleet,box,dispatch,acceptedKg:kg};
 }
 function validRoute(r){if(!r||!Number.isFinite(r.distanceKm)||r.distanceKm<0||!Number.isFinite(r.durationMin)||r.durationMin<0)throw Error('Recorrido sin distancia válida.');return r;}
 function toll(route,leg,catalog,direction){
@@ -175,7 +196,7 @@ export function calculateAgro(op,routes,catalog=[]){
  if(op.mode==='relevo')warnings.push('En relevo cada tramo utiliza su propio conjunto de empaques; se contabiliza su adquisición o uso y retorno a la base del tramo.');
  if(op.mode==='continuo'&&maxUnits>finalUnits)warnings.push('La carga pierde unidades de empaque en el recorrido; el retorno considera las unidades del último tramo. Los empaques liberados antes del destino no se recuperan automáticamente.');
  if(results.some(l=>l.transitLoss>0)&&op.rejectPct>0)warnings.push('La merma física declarada por tramo y el rechazo final deben corresponder a fenómenos distintos para evitar duplicidades.');
- return {product:effectiveProduct(op),initialKg:op.quantity,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
+ return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
   nodes:rows,legs:results,totalVehicles,returnedVehicles:totalVehicles,returnedUnits:op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits)),packageCost,nodeCost,transportCost,total,
   perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,
   outboundKm:sum(results.map(l=>l.out.distanceKm)),returnKm:sum(results.map(l=>l.back.distanceKm)),warnings:[...new Set(warnings)]};
