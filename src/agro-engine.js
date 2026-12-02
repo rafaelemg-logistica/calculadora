@@ -1,7 +1,7 @@
 import {defaults as legacyDefaults,validateParameters} from './config.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {hasPoint} from './routing.js';
-import {matchTollsToRoute,tollSelection,tollVehicleKey} from './tolls.js?v=8';
+import {matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CONFIRMATION} from './tolls.js?v=12';
 
 export const KEY='calculadora-agrologistica-v1';
 export const PRODUCTS=[
@@ -155,9 +155,10 @@ export function calculateAgro(op,routes,catalog=[]){
   const coldPrep=(leg.preservation==='refrigerado'&&(op.mode==='relevo'||i===0||plan.legs[i-1].preservation!=='refrigerado'))?count*t.refrigeratedPreCoolH*(leg.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+leg.vehicle.coldEquipmentCOPH):0;
   if(out.source!=='osrm')warnings.push('Tramo '+(i+1)+': distancia aproximada.');
   if((leg.settings.tollMode??'auto')==='auto'){
-   if(!ot.entries.length||ot.missing.length)warnings.push('Tramo '+(i+1)+': compruebe peajes; el catálogo no confirma todos los cobros.');
+   if(!ot.entries.length)warnings.push('Tramo '+(i+1)+': no se identificaron peajes. '+TOLL_CONFIRMATION+'.');
+   if(ot.missing.length)warnings.push('Tramo '+(i+1)+': faltan tarifas de '+ot.missing.join(', ')+'. No se sumaron al total. '+TOLL_CONFIRMATION+'.');
    for(const [direction,selection] of [['ida',ot]]){
-    if(selection.review?.length)warnings.push('Tramo '+(i+1)+' ('+direction+'): revisar peajes '+selection.review.join(', ')+'. Los no incluidos no se cobran.');
+    if(selection.review?.length)warnings.push('Tramo '+(i+1)+' ('+direction+'): '+TOLL_CONFIRMATION+': '+selection.review.join(', ')+'.');
     for(const g of selection.groups??[])warnings.push('Tramo '+(i+1)+' ('+direction+'): cobro conjunto '+g.names.join(' / ')+'. Revise condiciones; no se aplica descuento automático.');
     for(const x of selection.entries)if(x.restriction)warnings.push(x.name+': '+x.restriction+'. La ruta no ha sido validada para camiones.');
    }

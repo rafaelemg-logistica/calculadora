@@ -31,7 +31,7 @@ test('Detecta solamente estaciones próximas a la geometría vial',()=>{
 test('Nunca atribuye peajes automáticamente a una contingencia estimada',()=>{
  const tolls=parseTollCatalog(catalog);
  assert.deepEqual(matchTollsToRoute({...road,source:'estimate'},tolls,'IV'),[]);
- assert.deepEqual(matchTollsToRoute({source:'osrm',coordinates:[[4.5,-74.2],[4.7,-74.0]]},tolls,'IV'),[]);
+ assert.equal(matchTollsToRoute({source:'osrm',coordinates:[[4.5,-74.2],[4.7,-74.0]]},tolls,'IV').length,1);
 });
 test('La ausencia de tarifa positiva no significa cobro cero confirmado',()=>{
  const tolls=parseTollCatalog(catalog);
@@ -114,20 +114,35 @@ test('V8: integridad de 1819 tarifas, 196 estaciones y 189 coordenadas heredadas
  assert.equal(v8.features.flatMap(f=>Object.values(f.properties.tariffs)).filter(t=>t.eligible).length,409);
  assert.equal(v8.features.flatMap(f=>Object.values(f.properties.tariffs)).filter(t=>t.retired).length,4);
 });
-test('V8 solo cobra categoría explícita habilitada, y no usa tarifas retiradas ni alertas',()=>{
+test('V8 incluye tarifas de referencia automáticamente y permite corregir categoría',()=>{
  const t=v8catalog.find(x=>x.id==='guayabal'),key='C2:IV',m=matchTollsToRoute(through(t),[t],'IV');
- assert.equal(tollSelection(m,{},key).perTrip,0);
+ assert.equal(tollSelection(m,{},key).perTrip,32100);
  assert.equal(tollSelection(m,{guayabal:{category:'III',vehicleKey:key}},key).perTrip,23100);
- assert.equal(tollSelection(m,{guayabal:{category:'IIIE',enabled:true,rateCOP:1,vehicleKey:key}},key).perTrip,0);
- assert.equal(tollSelection(m,{guayabal:{category:'III',vehicleKey:'C2:III'}},key).perTrip,0);
+ assert.equal(tollSelection(m,{guayabal:{category:'III',vehicleKey:'C2:III'}},key).perTrip,32100);
+ assert.equal(tollSelection(m,{guayabal:{enabled:false,vehicleKey:key}},key).perTrip,0);
+ assert.equal(tollSelection(matchTollsToRoute(through(t),[t],'II'),{},'LIV:II').perTrip,23100);
  const p=v8catalog.find(x=>x.id==='pubenza'),pm=matchTollsToRoute(through(p),[p],'VII');
- assert.equal(tollSelection(pm,{pubenza:{category:'VII',enabled:true,vehicleKey:key}},key).perTrip,0);
- const alert=v8catalog.find(x=>x.layer==='ALERTA'),am=matchTollsToRoute(through(alert),[alert],'I');
- assert.equal(tollSelection(am,{[alert.id]:{category:'I',enabled:true,vehicleKey:key}},key).perTrip,0);
- const hidden=v8catalog.find(x=>x.layer==='OCULTO');assert.deepEqual(matchTollsToRoute(through(hidden),[hidden],'I'),[]);
+ assert.equal(tollSelection(pm,{},'TRACTO:VII').entries[0].rateCOP,null);
+ assert.equal(tollSelection(pm,{},'TRACTO:VII').missing.length,1);
 });
-test('V8 no activa un cobro documentado cuando el registro no está habilitado',()=>{
- const t=v8catalog.find(x=>x.id==='turbaco'),m=matchTollsToRoute(through(t),[t],'IV');
- const s=tollSelection(m,{turbaco:{category:'IV',enabled:true,vehicleKey:'C2:IV'}},'C2:IV');
- assert.equal(s.entries[0].rateCOP,15900);assert.equal(s.entries[0].enabled,false);assert.equal(s.perTrip,0);
+test('V8 incluye alertas y permite ingresar una tarifa faltante',()=>{
+ const x=v8catalog.find(x=>x.id==='cocorna'),m=matchTollsToRoute(through(x),[x],'IV'),s=tollSelection(m,{},'C2:IV');
+ assert.equal(s.perTrip,31800);assert.equal(s.entries[0].observation,'Se debe confirmar valor, sentido u otro');
+ const p=v8catalog.find(x=>x.id==='pubenza'),pm=matchTollsToRoute(through(p),[p],'VII');
+ assert.equal(tollSelection(pm,{pubenza:{rateCOP:50000,vehicleKey:'TRACTO:VII'}},'TRACTO:VII').perTrip,50000);
+});
+test('V8 efectivo cero prevalece y aforos, desmontados y suspendidos se muestran sin cobrar nominal histórico',()=>{
+ const t=v8catalog.find(x=>x.id==='turbaco');
+ assert.equal(tollSelection(matchTollsToRoute(through(t),[t],'IV'),{},'C2:IV').perTrip,15900);
+ assert.equal(tollSelection(matchTollsToRoute(through(t),[t],'II'),{},'LIV:II').entries[0].rateCOP,0);
+ for(const id of ['ani-220-ancon-sur','bazurto-manga','ani-180-chaparral']){
+  const x=v8catalog.find(y=>y.id===id),m=matchTollsToRoute(through(x),[x],'IV'),s=tollSelection(m,{},'C2:IV');
+  assert.equal(m.length,1);assert.equal(s.perTrip,0);assert.equal(s.entries[0].documentedNoCharge,true);
+  assert.equal(s.entries[0].observation,'Se debe confirmar valor, sentido u otro');
+ }
+});
+test('V8 permite proximidad hasta 300 m, marca distancia superior a 160 m y no infiere peajes de una recta estimada',()=>{
+ const x=v8catalog.find(y=>y.id==='guayabal'),route={source:'osrm',coordinates:[[x.lat-.002,x.lng+.002],[x.lat+.002,x.lng+.002]]};
+ const m=matchTollsToRoute(route,[x],'IV');assert.equal(m.length,1);assert.ok(m[0].distanceM>160);assert.ok(tollSelection(m,{},'C2:IV').entries[0].needsConfirmation);
+ assert.deepEqual(matchTollsToRoute({...route,source:'estimate'},[x],'IV'),[]);
 });

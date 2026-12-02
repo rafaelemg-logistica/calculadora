@@ -180,3 +180,12 @@ test('Se mantiene adquisición o uso de empaques sin lavado por recuperación',(
  const r=calculateAgro(op,routes);
  close(r.packageCost,275*(p.purchaseCOP/p.cycles+p.purchaseCOP*p.replacementPct/100));
 });
+
+test('V8 suma automáticamente peajes de cada vehículo al costo del envío sin selección previa',()=>{
+ const {op,routes}=model();op.packageCount=700;
+ const station={id:'v8-auto',name:'Peaje de prueba',v5:true,v8:true,layer:'ALERTA',routeEnabled:false,lat:4.2,lng:-74.1,tariffs:{IV:{nominal:32000,visible:true,eligible:false,retired:false}},vehicleDescriptions:{}};
+ const a=calculateAgro(op,routes,[station]),b=calculateAgro(op,routes);
+ assert.equal(a.legs[0].outbound.tolls,32000*a.legs[0].count);
+ close(a.total-b.total,a.legs[0].outbound.tolls);
+ assert.ok(a.warnings.some(w=>w.includes('Se debe confirmar valor, sentido u otro')));
+});
