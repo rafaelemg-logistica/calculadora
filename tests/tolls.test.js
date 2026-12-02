@@ -104,3 +104,30 @@ test('Reglas de cobro conjunto se muestran sin asumir descuentos',()=>{
  const matches=[...matchTollsToRoute(through(a),[a],'IV'),...matchTollsToRoute(through(b),[b],'IV')];
  const s=tollSelection(matches);assert.equal(s.groups.length,1);assert.equal(s.perTrip,0);
 });
+
+const v8=JSON.parse(readFileSync(new URL('../assets/peajes-colombia-2026-v8.geojson',import.meta.url)));
+const v8catalog=parseTollCatalog(v8);
+test('V8: integridad de 1819 tarifas, 196 estaciones y 189 coordenadas heredadas',()=>{
+ assert.equal(v8.features.length,196);assert.equal(v8catalog.length,189);
+ assert.equal(v8.features.reduce((n,f)=>n+Object.keys(f.properties.tariffs).length,0),1819);
+ assert.equal(v8.features.filter(f=>f.properties.routeEnabled).length,65);
+ assert.equal(v8.features.flatMap(f=>Object.values(f.properties.tariffs)).filter(t=>t.eligible).length,409);
+ assert.equal(v8.features.flatMap(f=>Object.values(f.properties.tariffs)).filter(t=>t.retired).length,4);
+});
+test('V8 solo cobra categoría explícita habilitada, y no usa tarifas retiradas ni alertas',()=>{
+ const t=v8catalog.find(x=>x.id==='guayabal'),key='C2:IV',m=matchTollsToRoute(through(t),[t],'IV');
+ assert.equal(tollSelection(m,{},key).perTrip,0);
+ assert.equal(tollSelection(m,{guayabal:{category:'III',vehicleKey:key}},key).perTrip,23100);
+ assert.equal(tollSelection(m,{guayabal:{category:'IIIE',enabled:true,rateCOP:1,vehicleKey:key}},key).perTrip,0);
+ assert.equal(tollSelection(m,{guayabal:{category:'III',vehicleKey:'C2:III'}},key).perTrip,0);
+ const p=v8catalog.find(x=>x.id==='pubenza'),pm=matchTollsToRoute(through(p),[p],'VII');
+ assert.equal(tollSelection(pm,{pubenza:{category:'VII',enabled:true,vehicleKey:key}},key).perTrip,0);
+ const alert=v8catalog.find(x=>x.layer==='ALERTA'),am=matchTollsToRoute(through(alert),[alert],'I');
+ assert.equal(tollSelection(am,{[alert.id]:{category:'I',enabled:true,vehicleKey:key}},key).perTrip,0);
+ const hidden=v8catalog.find(x=>x.layer==='OCULTO');assert.deepEqual(matchTollsToRoute(through(hidden),[hidden],'I'),[]);
+});
+test('V8 no activa un cobro documentado cuando el registro no está habilitado',()=>{
+ const t=v8catalog.find(x=>x.id==='turbaco'),m=matchTollsToRoute(through(t),[t],'IV');
+ const s=tollSelection(m,{turbaco:{category:'IV',enabled:true,vehicleKey:'C2:IV'}},'C2:IV');
+ assert.equal(s.entries[0].rateCOP,15900);assert.equal(s.entries[0].enabled,false);assert.equal(s.perTrip,0);
+});
