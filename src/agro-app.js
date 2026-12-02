@@ -6,7 +6,7 @@ import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode
 import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION} from './tolls.js?v=8';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
-let op=newOperation(),step=0,activeNode='origin',activeLeg=null,routes={},choices={},returnChoices={},mapView='both',catalog=[],sequence=0,placement=null,fitNeeded=true;
+let op=newOperation(),step=0,activeNode='origin',activeLeg=null,routes={},choices={},returnChoices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){validateParameters(saved.parameters);op=migrateDispatch(saved);op.parameters.nodeCosts={...defaults().parameters.nodeCosts,...op.parameters.nodeCosts};if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs??{})){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}}}catch{}
 const save=()=>{op.tollCatalogVersion=TOLL_CATALOG_VERSION;try{op.quantity=dispatchFromPackages(op).netKg;}catch{op.quantity=null;}try{localStorage.setItem(KEY,JSON.stringify(op));}catch{}};
@@ -111,6 +111,7 @@ function transportPanel(){
  (op.mode==='relevo'?select('Vehículo de este tramo','leg:'+pair.key+':vehicleId',s.vehicleId??op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name])):'')+
  select('Conservación en este tramo','leg:'+pair.key+':preservation',s.preservation??'',[['','Igual a toda la ruta'],...preserveOptions])+
  number('Pérdida de producto durante el viaje (%)','leg:'+pair.key+':transitLossPct',s.transitLossPct??0,0,100)+
+ returnRouteEditor(pair.key)+
  select('Peajes','leg:'+pair.key+':tollMode',s.tollMode??'auto',[['auto','Según el mapa'],['manual','Ingresar el valor']])+
  ((s.tollMode??'auto')==='manual'?'<div class="fields">'+number('Peajes de ida ($ por vehículo)','leg:'+pair.key+':manualOut',s.manualOut??0)+number('Peajes de regreso ($ por vehículo)','leg:'+pair.key+':manualBack',s.manualBack??0)+'</div>':'<details><summary>Revisar peajes de este tramo</summary>'+tollEditor(pair.key)+'</details>')+'</section>':'');
 }
@@ -148,10 +149,16 @@ function renderPanel(){
  renderChain();renderOptions();renderResult();
 }
 function renderChain(){$('chain').innerHTML=op.nodes.map((n,i)=>(i?' <span>→</span> ':'')+'<button data-focus-node="'+esc(n.id)+'" class="'+color(n)+(step===2&&n.id===activeNode?' node-active':'')+'" aria-pressed="'+(step===2&&n.id===activeNode)+'">'+(i+1)+'. '+esc(label(n))+(n.services.length?' · '+n.services.length+' serv.':'')+'</button>').join('');}
+function routeSelect(key,options,selected,direction){
+ return options.length>1?'<select aria-label="Ruta alternativa de '+direction+'" '+(direction==='ida'?'data-route':'data-return-route')+'="'+esc(key)+'">'+options.map((r,j)=>option(String(j),'Ruta '+(j+1)+' · '+fmt(r.distanceKm)+' km · '+fmt(r.durationMin/60)+' h',String(selected))).join('')+'</select>':'<small>'+ (options[0]?fmt(options[0].distanceKm)+' km · '+fmt(options[0].durationMin/60)+' h'+(options[0].source==='estimate'?' · Aproximado':''):'Sin recorrido')+'</small>';
+}
 function renderOptions(){
- const routeSelect=(key,options,selected,direction)=>options.length>1?'<select aria-label="Ruta alternativa de '+direction+'" '+(direction==='ida'?'data-route':'data-return-route')+'="'+esc(key)+'">'+options.map((r,j)=>option(String(j),'Ruta '+(j+1)+' · '+fmt(r.distanceKm)+' km · '+fmt(r.durationMin/60)+' h',String(selected))).join('')+'</select>':'<small>'+ (options[0]?fmt(options[0].distanceKm)+' km · '+fmt(options[0].durationMin/60)+' h'+(options[0].source==='estimate'?' · Aproximado':''):'Sin recorrido')+'</small>';
- $('route-options').innerHTML=routePairs().filter(x=>routes[x.key]).map(({a,b,key})=>'<div class="route-option"><span>Ida · '+esc(label(a))+' → '+esc(label(b))+'</span>'+routeSelect(key,choices[key]??[routes[key].outbound],(choices[key]??[]).indexOf(routes[key].outbound),'ida')+'</div><div class="route-option return-option"><span>Regreso · '+esc(label(b))+' → '+esc(label(a))+'</span>'+routeSelect(key,returnChoices[key]??[routes[key].returning],(returnChoices[key]??[]).indexOf(routes[key].returning),'regreso')+'</div>').join('');
- document.querySelectorAll('[data-map-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mapView===mapView)));
+ $('route-options').innerHTML=routePairs().filter(x=>routes[x.key]).map(({a,b,key})=>'<div class="route-option"><span>'+esc(label(a))+' → '+esc(label(b))+'</span>'+routeSelect(key,choices[key]??[routes[key].outbound],(choices[key]??[]).indexOf(routes[key].outbound),'ida')+'</div>').join('');
+}
+function returnRouteEditor(key){
+ const row=routes[key];if(!row)return '';
+ const options=returnChoices[key]??[row.returning];
+ return '<details class="return-settings"><summary>Ajustar recorrido de regreso</summary><p>El regreso se calcula por separado y no se dibuja en el mapa.</p><label>Recorrido de regreso'+routeSelect(key,options,options.indexOf(row.returning),'regreso')+'</label></details>';
 }
 function renderResult(){
  if(step!==4)return;
@@ -203,7 +210,7 @@ function go(n){
 }
 function fitMap(){
  if(!map)return;const pts=op.nodes.filter(hasPoint).map(n=>[n.lat,n.lng]);
- const all=Object.values(routes).flatMap(x=>[...(mapView!=='return'?x.outbound?.coordinates??[]:[]),...(mapView!=='out'?x.returning?.coordinates??[]:[])]);
+ const all=Object.values(routes).flatMap(x=>x.outbound?.coordinates??[]);
  if(pts.length===0)map.setView([4.7,-74.3],7);else if(pts.length===1)map.setView(pts[0],10);
  else map.fitBounds(L.latLngBounds([...pts,...all]).pad(.10),{maxZoom:12,padding:[18,18]});
  fitNeeded=false;
@@ -219,18 +226,13 @@ function draw(){
  });
  for(const {key,a,b} of routePairs()){
  const row=routes[key];if(!row)continue;
- if(mapView!=='return')(choices[key]??[]).forEach((r,i)=>{if(r===row.outbound)return;
+ (choices[key]??[]).forEach((r,i)=>{if(r===row.outbound)return;
  L.polyline(r.coordinates,{color:'#9ba7b8',weight:4,opacity:.8}).on('click',()=>choose(key,i)).addTo(layers);});
- if(mapView!=='return')L.polyline(row.outbound.coordinates,{color:step===3&&key!==activeLeg?'#c8b7a9':'#e77932',weight:step===3&&key===activeLeg?8:5,opacity:step===3&&key!==activeLeg ? .45 : 1,dashArray:row.outbound.source==='osrm'?null:'8 6'}).on('click',()=>{if(step===3){activeLeg=key;renderPanel();draw();}}).addTo(layers);
- if(mapView!=='out')L.polyline(row.returning.coordinates,{color:'#315e93',dashArray:row.returning.source==='estimate'?'3 8':'7 6',weight:mapView==='return'?6:3,opacity:1,className:'return-route'}).bindTooltip('Regreso · '+esc(label(b))+' → '+esc(label(a))+' · '+fmt(row.returning.distanceKm)+' km'+(row.returning.source==='estimate'?' · Aproximado':'')).addTo(layers);
+ L.polyline(row.outbound.coordinates,{color:step===3&&key!==activeLeg?'#c8b7a9':'#e77932',weight:step===3&&key===activeLeg?8:5,opacity:step===3&&key!==activeLeg ? .45 : 1,dashArray:row.outbound.source==='osrm'?null:'8 6'}).on('click',()=>{if(step===3){activeLeg=key;renderPanel();draw();}}).addTo(layers);
  const v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:op.legs[key]?.vehicleId??op.vehicleId));
- const s=op.legs[key]??{},points=new Map();
- for(const [dir,f] of [['outbound','tollOut'],['returning','tollBack']]){
-  if(mapView==='out'&&dir==='returning'||mapView==='return'&&dir==='outbound')continue;
-  const sel=tollSelection(matchTollsToRoute(row[dir],catalog,v?.tollCategory??'I'),s[f]??{},tollVehicleKey(v));
-  for(const t of sel.entries){const p=points.get(t.id)??{t,labels:[],included:false};p.labels.push((dir==='outbound'?'Ida':'Regreso')+': '+(s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'revisar / no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP)));p.included||=t.enabled;points.set(t.id,p);}
- }
- for(const {t,labels,included} of points.values())L.circleMarker([t.lat,t.lng],{radius:5,color:'#fff',weight:1,fillColor:included?'#b18c14':'#8491a5',fillOpacity:1}).bindTooltip(esc(t.name)+' · '+esc(labels.join(' · '))).addTo(layers);
+ const s=op.legs[key]??{};
+ const sel=tollSelection(matchTollsToRoute(row.outbound,catalog,v?.tollCategory??'I'),s.tollOut??{},tollVehicleKey(v));
+ for(const t of sel.entries)L.circleMarker([t.lat,t.lng],{radius:5,color:'#fff',weight:1,fillColor:t.enabled?'#b18c14':'#8491a5',fillOpacity:1}).bindTooltip(esc(t.name)+' · '+esc(s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'revisar / no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP))).addTo(layers);
  }
  if(fitNeeded)fitMap();
 }
@@ -257,7 +259,7 @@ function choose(key,i){
  if(step===3)renderPanel();
 }
 function chooseReturn(key,i){
- if(!returnChoices[key]?.[i])return;legSettings(key).returnRouteIndex=i;routes[key].returning=returnChoices[key][i];save();fitNeeded=true;draw();renderOptions();recalc();if(step===3)renderPanel();
+ if(!returnChoices[key]?.[i])return;legSettings(key).returnRouteIndex=i;routes[key].returning=returnChoices[key][i];save();draw();recalc();if(step===3){renderPanel();const details=document.querySelector('.return-settings');if(details)details.open=true;}
 }
 async function refresh(){
  const token=++sequence;routes={};choices={};returnChoices={};fitNeeded=true;
@@ -339,7 +341,7 @@ document.addEventListener('change',e=>{
   o[id]={...old,vehicleKey:vk,[f]:value};
   if(f==='category'){delete o[id].rateCOP;delete o[id].enabled;}
   save();recalc();renderPanel();draw();
-  const active=document.querySelector('.segment-editor details');if(active)active.open=true;
+  const active=document.querySelector('.segment-editor details:not(.return-settings)');if(active)active.open=true;
  }
  else if(el.matches('[data-param]'))setParam(el.dataset.param,el.type==='number'?(el.value.trim()===''?null:Number(el.value)):el.value);
 });
@@ -347,8 +349,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
  if(d.step!==undefined)go(+d.step);
- else if(d.mapView){mapView=d.mapView;fitNeeded=true;draw();renderOptions();}
- else if(d.copyReturnCategory){const key=d.copyReturnCategory,s=legSettings(key),row=routes[key],v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:s.vehicleId??op.vehicleId)),vk=tollVehicleKey(v);if(row){const ida=tollSelection(matchTollsToRoute(row.outbound,catalog,v?.tollCategory??'I'),s.tollOut??{},vk);const back=matchTollsToRoute(row.returning,catalog,v?.tollCategory??'I');const overrides=s.tollBack??(s.tollBack={});for(const x of back){const src=ida.entries.find(y=>y.id===x.id&&y.categoryResolved);if(src&&(!x.v8||x.tariffs[src.category]?.visible&&!x.tariffs[src.category]?.retired)&&!(overrides[x.id]?.vehicleKey===vk&&overrides[x.id]?.category))overrides[x.id]={category:src.category,vehicleKey:vk};}save();recalc();renderPanel();draw();const details=document.querySelector('.segment-editor details');if(details)details.open=true;}}
+ else if(d.copyReturnCategory){const key=d.copyReturnCategory,s=legSettings(key),row=routes[key],v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:s.vehicleId??op.vehicleId)),vk=tollVehicleKey(v);if(row){const ida=tollSelection(matchTollsToRoute(row.outbound,catalog,v?.tollCategory??'I'),s.tollOut??{},vk);const back=matchTollsToRoute(row.returning,catalog,v?.tollCategory??'I');const overrides=s.tollBack??(s.tollBack={});for(const x of back){const src=ida.entries.find(y=>y.id===x.id&&y.categoryResolved);if(src&&(!x.v8||x.tariffs[src.category]?.visible&&!x.tariffs[src.category]?.retired)&&!(overrides[x.id]?.vehicleKey===vk&&overrides[x.id]?.category))overrides[x.id]={category:src.category,vehicleKey:vk};}save();recalc();renderPanel();draw();const details=document.querySelector('.segment-editor details:not(.return-settings)');if(details)details.open=true;}}
  else if(d.editNode){activeNode=d.editNode;renderPanel();draw();}
  else if(d.editLeg){activeLeg=d.editLeg;renderPanel();draw();}
  else if(b.id==='add-node'){const n=node('n'+Date.now().toString(36),'intermedio');op.nodes.splice(-1,0,n);normalizeLegs();placement=n.id;activeNode=n.id;save();renderPanel();void refresh();status('Elige la ubicación de la nueva parada en el mapa.');}

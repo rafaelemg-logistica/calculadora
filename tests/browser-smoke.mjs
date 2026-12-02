@@ -127,7 +127,7 @@ try{
  assert.equal(await page.locator('#service-picker').count(),0);
  await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
  assert.match(await page.locator('.editor-heading').innerText(),/Origen.*Acopio/);
- await page.locator('.segment-editor details summary').click();
+ await page.locator('.segment-editor details:not(.return-settings) summary').click();
  const tollSelector='[data-toll="origin>'+mid+'"][data-direction="tollOut"][data-id="guayabal"]';
  await page.locator(tollSelector+'[data-field="category"]').waitFor();
  assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),false);
@@ -172,12 +172,14 @@ try{
  const alternative=await page.locator('#results .metric strong').first().innerText();
  assert.notEqual(initial,alternative);
  const beforeReturn=await page.locator('#results .metric strong').first().innerText();
+ assert.equal(await page.locator('#map-card [data-return-route],#map-card [data-map-view],.return-route').count(),0);
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
+ await page.locator('.return-settings summary').click();
  await page.locator('[data-return-route="origin>'+mid+'"]').selectOption('1');
+ await page.locator('#next').click();
  assert.notEqual(beforeReturn,await page.locator('#results .metric strong').first().innerText());
- await page.locator('[data-map-view="return"]').click();
- assert.equal(await page.locator('[data-map-view="return"]').getAttribute('aria-pressed'),'true');
- assert.ok(await page.locator('.return-route').count()>0);
- await page.locator('[data-map-view="both"]').click();
+ assert.equal(await page.locator('#map-card [data-return-route],#map-card [data-map-view],.return-route').count(),0);
  assert.match(await page.locator('#result-breakdown').innerText(),/Regreso de vehículos y empaques/);
  const snapshot=await saved();
  await page.locator('#advanced-open').click();
