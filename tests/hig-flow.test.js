@@ -91,7 +91,7 @@ test('Geocodificación muestra municipio y departamento o coordenadas',()=>{
  assert.equal(placeLabel({},4.1496,-74.884),fallbackCoordinateLabel(4.1496,-74.884));
 });
 test('La pantalla integra los parámetros y no abre otra pestaña',()=>{
- const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../legacy-mango.html',import.meta.url),'utf8');
  assert.match(html,/id="advanced-overlay"/);
  assert.match(html,/id="advanced-frame"/);
  assert.match(html,/id="route-alternatives"/);
