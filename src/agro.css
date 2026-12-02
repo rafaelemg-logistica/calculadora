@@ -305,3 +305,41 @@ dialog details {margin:14px 0;padding:17px;border-radius:15px}
   html {scroll-behavior:auto}
   *,*::before,*::after {animation:none!important;transition:none!important}
 }
+
+
+/* Result hierarchy: summary, live map, then itemized costs. */
+#results {margin-top:0;min-width:0}
+.result-summary {scroll-margin-top:16px;outline:none}
+.result-heading {display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin:0 0 16px}
+.result-heading h2 {font-size:clamp(24px,3vw,34px);margin:7px 0 4px}
+.result-heading p {margin:0;overflow-wrap:anywhere}
+.result-heading .node-tools {flex:none}
+#result-summary .metrics {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#result-summary .metric-total {grid-column:span 2;background:var(--navy);min-height:115px}
+#result-summary .metric-total strong {font-size:clamp(27px,4vw,44px);line-height:1.15}
+#result-summary .metric-total small {color:#e0e6f1}
+#result-map-slot {margin-top:20px}
+#result-map-slot .map-side {position:relative;top:auto}
+#result-map-slot #map {height:clamp(340px,50vh,550px)}
+#result-map-slot .map-return {display:none}
+#result-breakdown {min-width:0}
+.table-scroll {width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.cost-detail tfoot {background:#edf1f7;color:var(--navy)}
+.cost-detail tfoot th,.cost-detail tfoot td {font-size:13px;font-weight:750;background:#edf1f7}
+.cost-detail tfoot th {text-align:left}
+.node-cost-detail summary,.leg-cost-detail summary {overflow-wrap:anywhere}
+.node-cost-detail summary strong,.leg-cost-detail summary strong {float:right;margin-left:12px;font-variant-numeric:tabular-nums}
+.detail-note {font-size:11px;line-height:1.5}
+.result-footer {display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+@media(max-width:900px) {
+ #result-summary .metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px) {
+ .result-heading {flex-direction:column;gap:6px}
+ .result-heading .node-tools {flex-wrap:wrap}
+ #result-summary .metrics {gap:9px}
+ #result-summary .metric-total {min-height:0}
+ #result-map-slot #map {height:340px}
+ .result-footer {flex-wrap:wrap}
+ .node-cost-detail summary strong,.leg-cost-detail summary strong {float:none;display:block;margin:4px 0 0}
+}

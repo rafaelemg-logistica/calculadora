@@ -119,6 +119,26 @@ try{
  await page.locator('#next').click();
  assert.equal(await page.locator('#export').count(),0);
  await page.locator('#results .metric strong').first().waitFor();
+ async function auditResult(){
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#result-summary').getBoundingClientRect().top-16)<70);
+  const info=await page.evaluate(()=>{
+   const summary=document.querySelector('#result-summary'),map=document.querySelector('#map-card'),detail=document.querySelector('#result-breakdown');
+   const order=summary.compareDocumentPosition(map)&Node.DOCUMENT_POSITION_FOLLOWING && map.compareDocumentPosition(detail)&Node.DOCUMENT_POSITION_FOLLOWING;
+   const tables=[...detail.querySelectorAll('.cost-detail')].map(t=>({sum:[...t.querySelectorAll('[data-cost-cop]')].reduce((a,r)=>a+Number(r.dataset.costCop),0),total:Number(t.querySelector('[data-total-cop]').dataset.totalCop)}));
+   return {order:!!order,tables,nodes:detail.querySelectorAll('.node-cost-detail').length,mapCount:document.querySelectorAll('#map').length};
+  });
+  assert.ok(info.order);assert.equal(info.nodes,3);assert.equal(info.mapCount,1);
+  assert.equal(info.tables.length,6);
+  for(const t of info.tables)assert.equal(t.sum,t.total);
+ }
+ await auditResult();
+ const originDetail=page.locator('[data-node-cost="origin"]');
+ await originDetail.locator('summary').click();
+ assert.match(await originDetail.innerText(),/Cargue del producto/);
+ assert.match(await originDetail.innerText(),/Tiempo del vehículo/);
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('#next').click();
+ await auditResult();
  const initial=await page.locator('#results .metric strong').first().innerText();
  await page.locator('[data-route="origin>'+mid+'"]').selectOption('1');
  const alternative=await page.locator('#results .metric strong').first().innerText();
@@ -141,6 +161,10 @@ try{
  assert.equal(final.nodes[1].services[0].addedKg,1000);
  assert.match(await page.locator('#results').innerText(),/6\.500|6500/);
  await auditLayout('Resultado');
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('#next').click();
+ await auditResult();
  await page.setViewportSize({width:390,height:844});
  await page.waitForTimeout(150);
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);

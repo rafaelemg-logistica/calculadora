@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {nodeCostRows,legCostRows,roundedCostRows} from '../src/result-detail.js';
 import {newOperation,node,newService,legKey,planOperation,calculateAgro,effectivePackaging,dispatchFromPackages,migrateDispatch,SERVICES} from '../src/agro-engine.js';
 const point=(n,lat,lng,name)=>Object.assign(n,{lat,lng,name});
 const leg=(km,h)=>({source:'osrm',distanceKm:km,durationMin:h*60,coordinates:[[4,-74],[4.2,-74.1],[4.5,-74.2]]});
@@ -130,4 +131,25 @@ test('Servicios y transporte son pasos separados y no hay exportación JSON púb
  assert.match(transport,/data-edit-leg/);assert.doesNotMatch(transport,/service-picker/);
  assert.doesNotMatch(js,/Exportar análisis JSON|calculadora-agrologistica\.json/);
  assert.doesNotMatch(html,/Conecta lugares, define los servicios/);
+});
+
+test('Detalle de lugar desagrega servicios, cargue, descargue, tiempo y frío sin cambiar total',()=>{
+ const {op,routes}=model(3);op.packageCount=1000;op.preservation='refrigerado';
+ op.nodes[0].services=[newService('consolidacion'),newService('empaque')];
+ const r=calculateAgro(op,routes),origin=r.nodes[0];
+ close(origin.details[0].cost,300000);close(origin.details[1].cost,400000);
+ assert.ok(origin.cost>700000);assert.ok(origin.loading>0);assert.ok(origin.timeCost>0);assert.ok(origin.coldTime>0);
+ for(const n of r.nodes){const rows=nodeCostRows(n,op.parameters.nodeCosts);close(rows.reduce((a,x)=>a+x.cost,0),n.cost);assert.equal(rows.length,n.details.length+4);}
+ for(const l of r.legs)close(legCostRows(l).reduce((a,x)=>a+x.cost,0),l.cost);
+});
+test('Detalle incluye operaciones básicas aunque no se seleccione ningún servicio',()=>{
+ const {op,routes}=model();const r=calculateAgro(op,routes);
+ for(const n of r.nodes){assert.equal(n.details.length,0);assert.equal(nodeCostRows(n).length,4);close(nodeCostRows(n).reduce((a,x)=>a+x.cost,0),n.cost);}
+});
+test('Pesos redondeados en pantalla concilian y no encubren diferencias reales',()=>{
+ const rows=[{cells:['A','—'],cost:1.4},{cells:['B','—'],cost:1.4}];
+ const display=roundedCostRows(rows,2.8);
+ assert.equal(display.reduce((a,x)=>a+x.displayCOP,0),3);
+ assert.match(display.at(-1).cells[0],/redondeo/);
+ assert.throws(()=>roundedCostRows(rows,4),/no coincide/);
 });
