@@ -387,3 +387,5 @@ dialog details {margin:14px 0;padding:17px;border-radius:15px}
  #result-summary .metric strong {font-size:17px}
  #result-summary .metric-total strong {font-size:28px}
 }
+
+.toll-edit small{overflow-wrap:anywhere}.toll-edit .warn{font-size:12px;margin:5px 0}.toll-edit select{font-size:13px}.toll-edit{padding:10px 0}

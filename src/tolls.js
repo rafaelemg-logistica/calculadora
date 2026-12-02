@@ -4,6 +4,8 @@
  * La proximidad espacial NO acredita paso efectivo por la estación, sentido de cobro
  * ni vigencia de tarifas. Los candidatos se revisan y se pueden excluir en pantalla.
  */
+export const TOLL_CATALOG_VERSION='2026-v5';
+export const tollVehicleKey=v=>v?String(v.id)+':'+String(v.tollCategory):'';
 const radians=degrees=>degrees*Math.PI/180;
 const validCoord=point=>Number.isFinite(point?.lat)&&Number.isFinite(point?.lng)
   &&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180;
@@ -16,14 +18,24 @@ export function parseTollCatalog(value){
     if(geo?.type!=='Point'||!Array.isArray(geo.coordinates))return [];
     const [lng,lat]=geo.coordinates;
     if(!validCoord({lat,lng}))return [];
-    const rates=Object.fromEntries(['I','II','III','IV','V','VI','VII'].map(category=>{
+    const v5=value.version===TOLL_CATALOG_VERSION;
+    const validRates=source=>Object.fromEntries(Object.entries(source??{}).filter(([k,v])=>k&&typeof v==='number'&&Number.isFinite(v)&&v>=0));
+    const rates=v5?validRates(p.rates):Object.fromEntries(['I','II','III','IV','V','VI','VII'].map(category=>{
       const v=Number(p['rate_'+category]);
       return [category,Number.isFinite(v)&&v>0?v:null];
     }));
     return [{
       id:String(p.id??index),name:String(p.name??'Peaje sin nombre'),lat,lng,
       sector:String(p.sector??''),direction:String(p.direction??''),
-      operator:String(p.operator??''),rates
+      operator:String(p.operator??''),rates,v5,
+      effectiveRates:v5?validRates(p.effectiveRates):{},
+      vehicleDescriptions:v5?p.vehicleDescriptions??{}:{},
+      routeUse:v5?String(p.routeUse??'REVISIÓN MANUAL'):'',
+      chargeStatus:p.chargeStatus??'',tariffStatus:p.tariffStatus??'',
+      tariffSource:p.tariffSource??'',tariffDate:p.tariffDate??'',operationSource:p.operationSource??'',
+      rule:p.rule??'',restriction:p.restriction??'',chargeGroup:p.chargeGroup??'',
+      alerts:p.alerts??'',coordinateStatus:p.coordinateStatus??'',scope:p.scope??'',
+      notes:p.notes??'',reportedThrough:p.reportedThrough??'',department:p.department??'',municipality:p.municipality??''
     }];
   });
 }
@@ -51,6 +63,7 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=160){
   }
   const found=[];
   for(const toll of tolls){
+    if(toll.v5&&toll.routeUse==='EXCLUIR')continue;
     let nearest=Infinity,progress=0, traveled=0;
     const point=[toll.lat,toll.lng];
     for(let i=1;i<coords.length;i++){
@@ -59,11 +72,10 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=160){
       traveled+=lengths[i-1];
     }
     if(nearest<=toleranceM){
-      const rate=toll.rates?.[category];
+      const needsCategory=Boolean(toll.v5&&Object.keys(toll.vehicleDescriptions??{}).length);
       found.push({
-        id:toll.id,name:toll.name,lat:toll.lat,lng:toll.lng,sector:toll.sector,
-        direction:toll.direction,operator:toll.operator,category,
-        rateCOP:Number.isFinite(rate)&&rate>0?rate:null,
+        ...toll,category,needsCategory,
+        rateCOP:needsCategory?null:referenceRate(toll,category),
         distanceM:Math.round(nearest),position:total?progress/total:0,
         confidence:'proximidad espacial'
       });
@@ -72,18 +84,36 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=160){
   return found.sort((a,b)=>a.position-b.position||a.name.localeCompare(b.name));
 }
 
-export function tollSelection(matches,overrides={}){
+// Effective V5 zero is a real tariff exception. A nominal zero is not evidence of a free passage.
+export function referenceRate(toll,category){
+  const effective=toll.effectiveRates?.[category];
+  if(Number.isFinite(effective)&&effective>=0)return effective;
+  const nominal=toll.rates?.[category];
+  return Number.isFinite(nominal)&&nominal>0?nominal:null;
+}
+export function tollSelection(matches,overrides={},vehicleKey=''){
   const entries=matches.map(match=>{
-    const custom=overrides[match.id]??{};
-    const enabled=custom.enabled!==false;
-    const rateCOP=Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0
-      ? custom.rateCOP:match.rateCOP;
-    return {...match,enabled,rateCOP};
+    const saved=overrides[match.id]??{};
+    // Do not carry an override from a different vehicle or from the former regional catalog.
+    const custom=match.v5&&saved.vehicleKey!==vehicleKey?{}:saved;
+    const category=typeof custom.category==='string'&&custom.category?custom.category:match.category;
+    const categoryResolved=!match.needsCategory||Boolean(custom.category);
+    const automatic=!match.v5||match.routeUse==='CANDIDATO PRELIMINAR';
+    const enabled=custom.enabled===true||custom.enabled!==false&&automatic&&categoryResolved;
+    const rateCOP=Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0?custom.rateCOP:
+      categoryResolved?(match.v5?referenceRate(match,category):match.rateCOP):null;
+    return {...match,category,enabled,rateCOP,categoryResolved,
+      rateOrigin:Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0?'manual':
+        !categoryResolved?'sin categoría':Number.isFinite(match.effectiveRates?.[category])?'cobro efectivo':'tarifa de referencia'};
   });
+  const groups=new Map();
+  for(const x of entries)if(x.chargeGroup){if(!groups.has(x.chargeGroup))groups.set(x.chargeGroup,[]);groups.get(x.chargeGroup).push(x.name);}
   return {
     entries,
     perTrip:entries.reduce((sum,toll)=>sum+(toll.enabled?(toll.rateCOP??0):0),0),
     missing:entries.filter(toll=>toll.enabled&&toll.rateCOP===null).map(toll=>toll.name),
+    review:entries.filter(toll=>toll.v5&&(!toll.enabled||!toll.categoryResolved||toll.routeUse==='REVISIÓN MANUAL'||toll.restriction||toll.rule)).map(toll=>toll.name),
+    groups:[...groups].filter(([,names])=>names.length>1).map(([group,names])=>({group,names})),
     included:entries.filter(toll=>toll.enabled)
   };
 }

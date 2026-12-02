@@ -153,3 +153,14 @@ test('Pesos redondeados en pantalla concilian y no encubren diferencias reales',
  assert.match(display.at(-1).cells[0],/redondeo/);
  assert.throws(()=>roundedCostRows(rows,4),/no coincide/);
 });
+
+test('Peajes nacionales por sentido se multiplican por flota y cambios de categoría no arrastran ajustes',()=>{
+ const {op,routes}=model();const r=routes['origin>destination'];
+ const station={id:'v5',name:'Estación',v5:true,routeUse:'CANDIDATO PRELIMINAR',lat:4.2,lng:-74.1,rates:{IV:20000,V:30000},effectiveRates:{},vehicleDescriptions:{}};
+ op.legs['origin>destination']={tollOut:{v5:{enabled:true,rateCOP:22000,vehicleKey:'C2:IV'}}};
+ const a=calculateAgro(op,routes,[station]);
+ assert.equal(a.legs[0].outbound.tolls,22000*a.legs[0].count);
+ assert.equal(a.legs[0].returning.tolls,20000*a.legs[0].count);
+ op.parameters.vehicles.find(v=>v.id==='C2').tollCategory='V';
+ const b=calculateAgro(op,routes,[station]);assert.equal(b.legs[0].outbound.tolls,30000*b.legs[0].count);
+});

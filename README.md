@@ -16,3 +16,5 @@ Documentación: docs/modelo-agrologistico.md. El motor anterior se conserva para
 ## Interfaz
 
 Diseño visual inspirado en los principios de claridad, jerarquía y accesibilidad de Apple HIG, con logotipo y colores RAP-E. Cinco pasos, superficies neutras, controles nativos, mapa visible y colores de nodos/tramos conservados. Adaptación desde 320 px y soporte para movimiento reducido. La capa visual no modifica el motor, rutas, almacenamiento ni lógica de la operación.
+
+Peajes: catálogo nacional Colombia 2026 V5, con 207 registros (196 geolocalizados), clasificación operativa y tarifas efectivas. Revisión manual desactivada hasta confirmación; categorías y valores por estación editables. Véase docs/modelo-agrologistico.md.

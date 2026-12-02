@@ -1,7 +1,7 @@
 import {defaults as legacyDefaults,validateParameters} from './config.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {hasPoint} from './routing.js';
-import {matchTollsToRoute,tollSelection} from './tolls.js';
+import {matchTollsToRoute,tollSelection,tollVehicleKey} from './tolls.js?v=6';
 
 export const KEY='calculadora-agrologistica-v1';
 export const PRODUCTS=[
@@ -127,7 +127,7 @@ function toll(route,leg,catalog,direction){
  const settings=leg.settings,mode=settings.tollMode??'auto';
  if(mode==='manual')return {perTrip:num(settings[direction==='ida'?'manualOut':'manualBack']??0,'Peaje manual'),entries:[],missing:[]};
  const matches=matchTollsToRoute(route,catalog,leg.vehicle.tollCategory);
- return tollSelection(matches,settings[direction==='ida'?'tollOut':'tollBack']??{});
+ return tollSelection(matches,settings[direction==='ida'?'tollOut':'tollBack']??{},tollVehicleKey(leg.vehicle));
 }
 function costTravel(route,leg,count,gross,parameters,tolls,cold){
  const t=parameters.transport,v=leg.vehicle,km=route.distanceKm,h=route.durationMin/60;
@@ -163,7 +163,14 @@ export function calculateAgro(op,routes,catalog=[]){
   const fixed=(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
   const coldPrep=(leg.preservation==='refrigerado'&&(op.mode==='relevo'||i===0||plan.legs[i-1].preservation!=='refrigerado'))?count*t.refrigeratedPreCoolH*(leg.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+leg.vehicle.coldEquipmentCOPH):0;
   if(out.source!=='osrm'||back.source!=='osrm')warnings.push('Tramo '+(i+1)+': distancia aproximada en al menos un sentido.');
-  if((leg.settings.tollMode??'auto')==='auto'&&(!ot.entries.length||!bt.entries.length||ot.missing.length||bt.missing.length))warnings.push('Tramo '+(i+1)+': compruebe peajes; el catálogo no confirma todos los cobros.');
+  if((leg.settings.tollMode??'auto')==='auto'){
+   if(!ot.entries.length||!bt.entries.length||ot.missing.length||bt.missing.length)warnings.push('Tramo '+(i+1)+': compruebe peajes; el catálogo no confirma todos los cobros.');
+   for(const [direction,selection] of [['ida',ot],['regreso',bt]]){
+    if(selection.review?.length)warnings.push('Tramo '+(i+1)+' ('+direction+'): revisar peajes '+selection.review.join(', ')+'. Los no incluidos no se cobran.');
+    for(const g of selection.groups??[])warnings.push('Tramo '+(i+1)+' ('+direction+'): cobro conjunto '+g.names.join(' / ')+'. Revise condiciones; no se aplica descuento automático.');
+    for(const x of selection.entries)if(x.restriction)warnings.push(x.name+': '+x.restriction+'. La ruta no ha sido validada para camiones.');
+   }
+  }
   results.push({...leg,out,back,count,returnedUnits,outbound,returning,fixed,coldPrep,ot,bt,
    cost:outbound.total+returning.total+fixed+coldPrep});
  }
