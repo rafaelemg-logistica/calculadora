@@ -20,6 +20,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - name: Instalar navegador para auditoría de interfaz
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1 leaflet@1.9.4
+          npx playwright install --with-deps chromium
+      - name: Auditar operación completa en Chromium
+        run: node tests/browser-smoke.mjs
   publish:
     if: github.event_name != 'pull_request'
     needs: test

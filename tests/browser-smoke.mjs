@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {chromium} from 'playwright';
+const server=spawn('python3',['-m','http.server','5173','--bind','127.0.0.1'],{stdio:'ignore'});
+let browser;
+try{
+ for(let i=0;i<50;i++){
+  try{if((await fetch('http://127.0.0.1:5173/')).ok)break;}catch{}
+  await new Promise(r=>setTimeout(r,100));
+ }
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const cors={'access-control-allow-origin':'*'};
+ const json=(route,value)=>route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify(value)});
+ await page.route('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/**',async route=>{
+  const filename=new URL(route.request().url()).pathname.split('/dist/')[1];
+  if(filename==='leaflet.js'||filename==='leaflet.css'){
+   await route.fulfill({status:200,contentType:filename.endsWith('.js')?'application/javascript':'text/css',body:await readFile('node_modules/leaflet/dist/'+filename),headers:cors});
+  }else await route.abort();
+ });
+ const pixel=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mNgAAIABQABh6FO1AAAAABJRU5ErkJggg==','base64');
+ await page.route('https://tile.openstreetmap.org/**',route=>route.fulfill({status:200,contentType:'image/png',body:pixel}));
+ await page.route('https://basemaps.cartocdn.com/**',route=>route.fulfill({status:200,contentType:'image/png',body:pixel}));
+ const places={Origen:[4,-74.8],Destino:[5.5,-73.4],Acopio:[4.7,-74.2],Bodega:[5.1,-74]};
+ await page.route('https://nominatim.openstreetmap.org/**',async route=>{
+  const u=new URL(route.request().url());
+  if(u.pathname.includes('reverse'))return json(route,{address:{town:'Municipio',state:'Tolima'}});
+  const q=u.searchParams.get('q'),p=places[q];
+  return json(route,p?[{lat:String(p[0]),lon:String(p[1]),address:{town:q,state:'Colombia'},display_name:q+', Colombia'}]:[]);
+ });
+ await page.route('https://router.project-osrm.org/**',route=>{
+  const u=new URL(route.request().url()),parts=u.pathname.split('/').at(-1).split(';').map(p=>p.split(',').map(Number));
+  const [a,b]=parts,d=Math.hypot(a[0]-b[0],a[1]-b[1])*110000;
+  const make=(factor,bend)=>({distance:d*factor,duration:d*factor/14,geometry:{coordinates:[a,[(a[0]+b[0])/2+bend,(a[1]+b[1])/2],b]}});
+  return json(route,{code:'Ok',routes:[make(1.15,.02),make(1.45,.12)]});
+ });
+ await page.goto('http://127.0.0.1:5173/');
+ await page.locator('#map.leaflet-container').waitFor();
+ assert.equal(await page.title(),'Calculadora Agrologística · RAP-E Región Central');
+ await page.waitForFunction(()=>document.querySelector('header img').naturalWidth>0);
+ assert.equal(await page.locator('[data-op="quantity"]').inputValue(),'');
+ await page.locator('[data-op="quantity"]').fill('5500');
+ await page.locator('#next').click();
+ async function locate(id,name){
+  await page.locator('[data-location="'+id+'"]').fill(name);
+  await page.locator('[data-search="'+id+'"]').click();
+  await page.locator('[data-matches="'+id+'"] button').first().click();
+ }
+ async function saved(){return page.evaluate(()=>JSON.parse(localStorage.getItem('calculadora-agrologistica-v1')));}
+ await locate('origin','Origen');await locate('destination','Destino');
+ await page.locator('#route-options select').first().waitFor();
+ await page.locator('#add-node').click();
+ const mid=(await saved()).nodes[1].id;
+ await locate(mid,'Acopio');
+ await page.waitForFunction(()=>document.querySelectorAll('#route-options select').length===2);
+ assert.equal(await page.locator('.leaflet-marker-icon').count(),3);
+ await page.locator('#add-node').click();
+ const extra=(await saved()).nodes[2].id;
+ await locate(extra,'Bodega');
+ await page.waitForFunction(()=>document.querySelectorAll('#route-options select').length===3);
+ await page.locator('[data-move="'+extra+'"][data-direction="-1"]').click();
+ assert.equal((await saved()).nodes[1].id,extra);
+ await page.locator('[data-remove="'+extra+'"]').click();
+ await page.waitForFunction(()=>document.querySelectorAll('#route-options select').length===2);
+ assert.equal((await saved()).nodes.length,3);
+ await page.locator('#next').click();
+ await page.locator('[data-active-node]').selectOption(mid);
+ await page.locator('#service-picker').selectOption('consolidacion');
+ await page.locator('[data-op="svc:'+mid+':0:addedKg"]').fill('1000');
+ await page.locator('[data-op="svc:'+mid+':0:addedKg"]').press('Tab');
+ await page.locator('[data-active-node]').selectOption('origin');
+ await page.locator('#service-picker').selectOption('seleccion');
+ await page.locator('[data-active-node]').selectOption('destination');
+ await page.locator('#service-picker').selectOption('frio');
+ await page.locator('#next').click();
+ await page.locator('#results .metric strong').first().waitFor();
+ const initial=await page.locator('#results .metric strong').first().innerText();
+ await page.locator('[data-route="origin>'+mid+'"]').selectOption('1');
+ const alternative=await page.locator('#results .metric strong').first().innerText();
+ assert.notEqual(initial,alternative);
+ const snapshot=await saved();
+ await page.locator('#advanced-open').click();
+ await page.locator('[data-param="nodeCosts.loadingPerKg"]').fill('50');
+ await page.locator('#advanced-apply').click();
+ const changed=await page.locator('#results .metric strong').first().innerText();
+ assert.notEqual(alternative,changed);
+ const final=await saved();
+ assert.deepEqual(final.nodes,snapshot.nodes);
+ assert.equal(final.legs['origin>'+mid].routeIndex,1);
+ assert.equal(final.parameters.nodeCosts.loadingPerKg,50);
+ assert.equal(final.nodes[1].services[0].addedKg,1000);
+ assert.match(await page.locator('#results').innerText(),/6\.500|6500/);
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForTimeout(150);
+ const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
+ assert.equal(overflow,false,'Desbordamiento horizontal en celular');
+ assert.deepEqual(errors,[]);
+ console.log('Chromium: logo, nodos, reordenamiento, servicios, alternativas, costos, parámetros y vista móvil aprobados.');
+}finally{
+ if(browser)await browser.close();
+ server.kill();
+}
