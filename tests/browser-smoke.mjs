@@ -132,6 +132,16 @@ try{
  await page.locator(tollSelector+'[data-field="category"]').waitFor();
  assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),true);
  assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'32100');
+ await page.locator('#next').click();
+ assert.match(await page.locator('#result-summary').innerText(),/Peajes de todos los vehículos/);
+ const autoDetail=page.locator('.leg-cost-detail').first();
+ await autoDetail.locator('summary').click();
+ assert.match(await autoDetail.innerText(),/Guayabal/);
+ assert.match(await autoDetail.innerText(),/32\.100|32100/);
+ assert.match(await autoDetail.innerText(),/Se debe confirmar valor, sentido u otro/);
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
+ await page.locator('.segment-editor details summary').click();
  assert.match(await page.locator('.segment-editor').innerText(),/Se debe confirmar valor, sentido u otro/);
  await page.locator(tollSelector+'[data-field="category"]').selectOption('III');
  assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'23100');
