@@ -33,7 +33,7 @@ Transporte generalizado: combustible según perfil de terreno y peso, partes, ll
 
 ## Interfaz y auditoría
 
-Producto → ruta y nodos → servicios y transporte → resultado. El mapa permanece visible y se recalcula al crear, mover, eliminar, reordenar o seleccionar alternativa. Los parámetros avanzados se editan en un diálogo local y se aplican sin resetear nodos ni elecciones. Estado guardado en el navegador. Resultado por nodo/tramo, balance físico y económico, retorno y exportación JSON.
+Producto → Ruta → Servicios → Transporte → Resultado. Servicios muestra un solo nodo activo con número, nombre y color coincidentes con el mapa. Transporte muestra la configuración general y un tramo activo identificado en naranja. El mapa permanece visible y se recalcula al crear, mover, eliminar, reordenar o seleccionar alternativa. Los parámetros avanzados se editan en un diálogo local y se aplican sin resetear nodos ni elecciones. Estado guardado en el navegador. Resultado por nodo/tramo, balance físico y económico, retorno. No se ofrece exportación en la interfaz pública.
 
 Se conserva la aplicación anterior en legacy-mango.html y sus pruebas para no perder comparabilidad histórica. Las pruebas nuevas cubren balance, selección, costos por tramo, retorno, empaques, tarifas, rutas aproximadas y presencia de activos. La validación automática no certifica servicios externos, vigencia de peajes, costos reales ni factibilidad de vías para camiones.
 
