@@ -1,5 +1,6 @@
 import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,validateOperation,calculateAgro} from './agro-engine.js?v=2';
 import {defaults,validateParameters} from './config.js';
+import {nodeCostRows,roundedCostRows,legCostRows} from './result-detail.js?v=1';
 import {hasPoint,fetchRoadAlternatives,fetchRoadLeg,lineFallback} from './routing.js';
 import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode.js';
 import {parseTollCatalog,matchTollsToRoute,tollSelection} from './tolls.js';
@@ -127,7 +128,12 @@ function renderPanel(){
  '<h2>Resumen del envío</h2><p>Puedes volver a cualquier paso para ajustar el cálculo.</p><div class="note">'+esc(effectiveProduct(op))+' · '+fmt(op.packageCount,0)+' empaques · '+fmt(op.quantity,3)+' kg · '+op.nodes.length+' nodos</div><div class="node-tools"><button data-step="2">Editar servicios</button><button data-step="3">Editar transporte</button></div>';
  $('prev').disabled=step===0;$('next').hidden=step===4;$('next').textContent=step===3?'Calcular →':'Continuar →';
  document.querySelectorAll('#steps button').forEach(b=>{b.classList.toggle('active',+b.dataset.step===step);b.setAttribute('aria-current',+b.dataset.step===step?'step':'false');});
- $('results').hidden=step!==4;renderChain();renderOptions();renderResult();
+ const showingResult=step===4;
+ const mapCard=$('map-card'),target=showingResult?$('result-map-slot'):$('workspace');
+ if(mapCard.parentElement!==target){target.appendChild(mapCard);fitNeeded=true;}
+ $('workspace').hidden=showingResult;
+ $('results').hidden=!showingResult;
+ renderChain();renderOptions();renderResult();
 }
 function renderChain(){$('chain').innerHTML=op.nodes.map((n,i)=>(i?' <span>→</span> ':'')+'<button data-focus-node="'+esc(n.id)+'" class="'+color(n)+(step===2&&n.id===activeNode?' node-active':'')+'" aria-pressed="'+(step===2&&n.id===activeNode)+'">'+(i+1)+'. '+esc(label(n))+(n.services.length?' · '+n.services.length+' serv.':'')+'</button>').join('');}
 function renderOptions(){
@@ -135,16 +141,34 @@ function renderOptions(){
 }
 function renderResult(){
  if(step!==4)return;
- if(!result){$('results').innerHTML='<div class="result-card">No hay un cálculo válido. '+esc(validPoints()?'Revise los parámetros.':'Ubica todos los lugares.')+'</div>';return;}
- const r=result,metric=(title,value)=>'<div class="metric"><small>'+title+'</small><strong>'+value+'</strong></div>';
- const tbl=(heads,rows)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
- $('results').innerHTML='<div class="metrics">'+metric('Costo total del envío',cop(r.total))+metric('Costo por kilo recibido',cop(r.perKg))+metric('Producto recibido en buen estado',fmt(r.acceptedKg)+' kg')+metric('Vehículos de ida / regreso',r.totalVehicles+' / '+r.returnedVehicles)+'</div>'+
- '<div class="result-card"><h2>Cantidades y costos</h2><p>Despacho configurado: '+fmt(r.initialUnits,0)+' empaques × '+fmt(r.kgPerPackage,3)+' kg = '+fmt(r.initialKg,3)+' kg netos. Peso total con empaques: '+fmt(r.initialGrossKg,3)+' kg; volumen exterior: '+fmt(r.initialVolumeM3,3)+' m³.</p><p>Primer tramo: '+fmt(r.firstLegUnits,0)+' empaques · '+fmt(r.firstLegGrossKg,3)+' kg brutos · '+fmt(r.firstLegVolumeM3,3)+' m³.</p><p>'+fmt(r.initialKg)+' kg iniciales + '+fmt(r.addedKg)+' kg agregados − '+fmt(r.lossKg)+' kg perdidos o rechazados = '+fmt(r.acceptedKg)+' kg recibidos en buen estado.</p><p>Ida: '+fmt(r.outboundKm)+' km · regreso: '+fmt(r.returnKm)+' km · tiempo del envío (sin regreso): '+fmt(r.forwardHours)+' h.</p>'+
- tbl(['Concepto','COP'],[['Servicios, cargue, descargue y espera',cop(r.nodeCost)],['Transporte ida y retorno',cop(r.transportCost)],['Empaques y devolución',cop(r.packageCost)],['Total',cop(r.total)]])+'</div>'+
- '<div class="result-card"><h2>Costos por lugar</h2>'+tbl(['Nodo','Recibido kg','Salida kg','Kg agregados','Kg descartados','Servicios','Costo'],r.nodes.map(n=>[n.name||n.role,fmt(n.receivedKg??n.inputKg),fmt(n.outputKg),fmt(n.addedKg),fmt(n.lossKg+(n.rejectedKg??0)),n.details.map(s=>s.name).join(', ')||'Operaciones básicas',cop(n.cost)]))+
- r.nodes.filter(n=>n.details.length).map(n=>'<details><summary>'+esc(n.name||n.role)+' · detalle de servicios</summary>'+tbl(['Servicio','Entrada kg','Salida kg','Horas','Costo'],n.details.map(s=>[s.name,fmt(s.inputKg),fmt(s.outputKg),fmt(s.hours),cop(s.cost)]))+'</details>').join('')+'</div>'+
- '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Vehículo','Vehículos','Ida km','Regreso km','Kg perdidos','Peajes de todos los vehículos','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.back.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls+l.returning.tolls),cop(l.cost)]))+
- r.legs.map(l=>'<details><summary>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+'</summary>'+tbl(['Componente','Ida','Regreso'],Object.entries({fuel:'Combustible',parts:'Partes y mantenimiento',tires:'Llantas',supplies:'Insumos',time:'Tiempo de circulación',cold:'Refrigeración',tolls:'Peajes'}).map(([k,n])=>[n,cop(l.outbound[k]),cop(l.returning[k])]).concat([['Costo fijo del vehículo y preparación del frío',cop(l.fixed+l.coldPrep),'—']]))+'</details>').join('')+'</div>'+
+ const summary=$('result-summary'),breakdown=$('result-breakdown');
+ if(!result){
+  summary.innerHTML='<h2 id="result-title">Resumen del envío</h2><div class="result-card">No hay un cálculo válido. '+esc(validPoints()?$('error').textContent||'Revisa los parámetros.':'Ubica todos los lugares.')+'</div><button data-step="3">Volver a transporte</button>';
+  breakdown.innerHTML='';return;
+ }
+ const r=result,metric=(title,value,primary=false)=>'<div class="metric'+(primary?' metric-total':'')+'"><small>'+esc(title)+'</small><strong>'+esc(value)+'</strong></div>';
+ const tbl=(heads,rows)=>'<div class="table-scroll"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+ const costTable=(heads,rows,total,totalLabel)=>{
+  const data=roundedCostRows(rows,total);
+  return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
+ };
+ const generalRows=[
+  {cells:['Servicios, cargue, descargue, espera y frío en los lugares'],cost:r.nodeCost},
+  {cells:['Transporte de ida y regreso'],cost:r.transportCost},
+  {cells:['Empaques y devolución'],cost:r.packageCost}
+ ];
+ summary.innerHTML='<div class="result-heading"><div><span class="eyebrow">RESULTADO DEL ENVÍO</span><h2 id="result-title">Resumen del envío</h2><p>'+esc(r.product)+' · '+fmt(r.initialUnits,0)+' empaques · '+esc(label(op.nodes[0]))+' → '+esc(label(op.nodes.at(-1)))+'</p></div><div class="node-tools"><button data-step="2">Editar servicios</button><button data-step="3">Editar transporte</button></div></div>'+
+ '<div class="metrics">'+metric('Costo total del envío',cop(r.total),true)+metric('Costo por kilo recibido',cop(r.perKg))+metric('Producto recibido en buen estado',fmt(r.acceptedKg)+' kg')+metric('Vehículos de ida / regreso',r.totalVehicles+' / '+r.returnedVehicles)+metric('Producto enviado',fmt(r.initialKg,3)+' kg')+metric('Distancia de ida',fmt(r.outboundKm)+' km')+metric('Distancia de regreso',fmt(r.returnKm)+' km')+metric('Tiempo estimado del envío',fmt(r.forwardHours)+' h')+'</div>';
+ breakdown.innerHTML='<div class="result-card"><h2>Distribución del costo total</h2>'+costTable(['Concepto','Costo'],generalRows,r.total,'Total del envío')+
+ '<h3>Cantidades del envío</h3><p>Despacho configurado: '+fmt(r.initialUnits,0)+' empaques × '+fmt(r.kgPerPackage,3)+' kg = '+fmt(r.initialKg,3)+' kg netos. Peso total con empaques: '+fmt(r.initialGrossKg,3)+' kg; volumen exterior: '+fmt(r.initialVolumeM3,3)+' m³.</p><p>Primer tramo: '+fmt(r.firstLegUnits,0)+' empaques · '+fmt(r.firstLegGrossKg,3)+' kg brutos · '+fmt(r.firstLegVolumeM3,3)+' m³.</p><p>'+fmt(r.initialKg)+' kg iniciales + '+fmt(r.addedKg)+' kg agregados − '+fmt(r.lossKg)+' kg perdidos o rechazados = '+fmt(r.acceptedKg)+' kg recibidos en buen estado.</p><p>Ida: '+fmt(r.outboundKm)+' km · regreso: '+fmt(r.returnKm)+' km · tiempo del envío (sin regreso): '+fmt(r.forwardHours)+' h.</p></div>'+
+ '<div class="result-card"><h2>Costos por lugar</h2><p>El costo de cada lugar incluye los servicios elegidos y las operaciones necesarias para recibir, preparar o despachar la carga.</p>'+
+ tbl(['Lugar','Recibido kg','Salida kg','Kg agregados','Kg descartados','Servicios','Costo total'],r.nodes.map(n=>[n.name||n.role,fmt(n.receivedKg??n.inputKg),fmt(n.outputKg),fmt(n.addedKg),fmt(n.lossKg+(n.rejectedKg??0)),n.details.map(s=>s.name).join(', ')||'Operaciones básicas',cop(n.cost)]))+
+ r.nodes.map(n=>'<details class="node-cost-detail" data-node-cost="'+esc(n.id)+'"><summary>'+esc(n.name||n.role)+' · detalle de costos <strong>'+cop(n.cost)+'</strong></summary>'+
+ costTable(['Concepto','Entrada kg','Salida kg','Horas','Costo'],nodeCostRows(n,op.parameters.nodeCosts).map(x=>({cells:[x.name,x.inputKg==null?'—':fmt(x.inputKg,3),x.outputKg==null?'—':fmt(x.outputKg,3),x.hours==null?'—':fmt(x.hours,2)],cost:x.cost})),n.cost,'Costo total del lugar')+
+ '<p class="detail-note">El costo del vehículo durante las operaciones y esperas no es un cobro adicional al total: ya está incluido. Las horas de los servicios y las del vehículo pueden coincidir; no se deben sumar como duración del envío.</p></details>').join('')+'</div>'+
+ '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Tipo de vehículo','Vehículos','Ida km','Regreso km','Kg perdidos','Peajes de todos los vehículos','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.back.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls+l.returning.tolls),cop(l.cost)]))+
+ r.legs.map(l=>'<details class="leg-cost-detail"><summary>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+' <strong>'+cop(l.cost)+'</strong></summary>'+
+ costTable(['Componente','Sentido','Costo'],legCostRows(l).map(x=>({cells:[x.name,x.direction],cost:x.cost})),l.cost,'Costo total del tramo')+'</details>').join('')+'</div>'+
  '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Puedes ajustar las condiciones de las vías. El cálculo toma como referencia SICE-TAC. Registra cada pérdida una sola vez. La transformación se cobra como servicio, sin cambiar el producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
 }
 function recalc(){
@@ -155,7 +179,11 @@ function go(n){
  if(n>0){try{dispatchFromPackages(op);if(op.product==='generic'&&!op.customProduct.trim())throw Error('Indique el producto.');}catch(e){step=0;renderPanel();error(e.message);return;}}
  if(n>1&&!validPoints()){step=1;renderPanel();error('Ubica todos los lugares.');return;}
  if(n===4){try{validateOperation(op);calculateAgro(op,routes,catalog);}catch(e){error(e.message);return;}}
- step=n;error();renderPanel();draw();recalc();if(map)requestAnimationFrame(()=>{map.invalidateSize();fitMap();});
+ step=n;error();renderPanel();draw();recalc();
+ requestAnimationFrame(()=>{
+  if(map){map.invalidateSize({pan:false,animate:false});fitMap();}
+  if(step===4&&n===4){$('result-summary').focus({preventScroll:true});$('result-summary').scrollIntoView({block:'start',behavior:'instant'});}
+ });
 }
 function fitMap(){
  if(!map)return;const pts=op.nodes.filter(hasPoint).map(n=>[n.lat,n.lng]);
