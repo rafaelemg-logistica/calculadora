@@ -15,9 +15,7 @@ export function legCostRows(l){
  const rows=[];
  for(const [key,name] of Object.entries(labels)){
   rows.push({name,direction:'Ida',cost:l.outbound[key]});
-  rows.push({name,direction:'Regreso',cost:l.returning[key]});
  }
- rows.push({name:'Cargue de empaques vacíos',direction:'Regreso',cost:l.returnLoading??0},{name:'Descargue de empaques vacíos',direction:'Regreso',cost:l.returnUnloading??0},{name:'Tiempo del vehículo en manejo de empaques',direction:'Regreso',cost:l.returnHandlingTime??0});
  rows.push({name:'Costo fijo del vehículo',direction:'Servicio',cost:l.fixed},{name:'Preparación del frío',direction:'Servicio',cost:l.coldPrep});
  return rows;
 }

@@ -20,3 +20,5 @@ Diseño visual inspirado en los principios de claridad, jerarquía y accesibilid
 Peajes: catálogo nacional Colombia 2026 V5, con 207 registros (196 geolocalizados), clasificación operativa y tarifas efectivas. Revisión manual desactivada hasta confirmación; categorías y valores por estación editables. Véase docs/modelo-agrologistico.md.
 
 Catálogo operativo vigente: Colombia 2026 V8 (1819 tarifas, 196 estaciones; geometría heredada V5). Selección explícita de categoría apta. Estaciones de alerta o no habilitadas no se cobran automáticamente.
+
+**Alcance vigente (v10):** envío desde origen hasta destino, sin logística inversa ni costos de regreso. Las versiones históricas se conservan en el repositorio.
