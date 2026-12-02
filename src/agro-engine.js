@@ -94,7 +94,9 @@ export function planOperation(op){
   if(!['ambiente','refrigerado'].includes(preservation))throw Error('Conservación no válida');
   if(preservation==='refrigerado'&&!vehicle.coldCapable)throw Error('El vehículo no admite refrigeración');
   const cap=vehicleCapacity(box,vehicle),units=Math.ceil(kg/box.capacityKg-1e-10);
-  legs.push({key,from:n.id,to:op.nodes[i+1].id,kg,units,vehicle,preservation,capacity:cap.unitsPerVehicle,required:Math.ceil(units/cap.unitsPerVehicle),settings});
+  const transitLoss=kg*pct(settings.transitLossPct??0,'Merma en tránsito');
+  legs.push({key,from:n.id,to:op.nodes[i+1].id,kg,transitLoss,units,vehicle,preservation,capacity:cap.unitsPerVehicle,required:Math.ceil(units/cap.unitsPerVehicle),settings});
+  kg-=transitLoss;
  }
  const fleet=op.mode==='continuo'?Math.max(...legs.map(l=>l.required)):null;
  return {nodes,legs,fleet,box,acceptedKg:kg};
@@ -153,23 +155,28 @@ export function calculateAgro(op,routes,catalog=[]){
   const loading=next&&handling?row.outputKg*p.nodeCosts.loadingPerKg:0;
   const unloading=previous&&handling?incomingKg*p.nodeCosts.unloadingPerKg:0;
   const handleHours=(next&&handling?p.nodeCosts.loadingHours:0)+(previous&&handling?p.nodeCosts.unloadingHours:0);
-  const wait=next&&op.mode==='continuo'?row.hours:0;
+  const wait=next&&op.mode==='continuo'&&i>0?row.hours:0;
   const vehicleTime= (next&&handling?next.count*p.nodeCosts.loadingHours*next.vehicle.costFactor:0)+
    (previous&&handling?previous.count*p.nodeCosts.unloadingHours*previous.vehicle.costFactor:0)+
    (next?next.count*(wait+p.nodeCosts.waitingHours)*next.vehicle.costFactor:0);
   const timeCost=vehicleTime*t.vehicleTimeCOPPerH;
-  return {...row,loading,unloading,timeCost,handlingHours:handleHours,cost:row.cost+loading+unloading+timeCost};
+  const coldTime=next&&next.preservation==='refrigerado'?next.count*(p.nodeCosts.waitingHours+(handling?p.nodeCosts.loadingHours:0)+wait)*(next.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+next.vehicle.coldEquipmentCOPH):0;
+  return {...row,loading,unloading,timeCost,coldTime,handlingHours:handleHours,cost:row.cost+loading+unloading+timeCost+coldTime};
  });
  // Compra por uso del máximo de empaques simultáneos; no cobrar otra vez en cada tramo.
- const maxUnits=Math.max(...plan.legs.map(l=>l.units));
+ const maxUnits=op.mode==='relevo'?sum(plan.legs.map(l=>l.units)):Math.max(...plan.legs.map(l=>l.units));
  const purchase=op.packagingIncluded?0:maxUnits*(box.returnable?box.purchaseCOP/box.cycles:box.purchaseCOP);
  const washed=op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits));
  const packageCost=purchase+washed*box.washingCOP+(op.packagingIncluded||!box.returnable?0:maxUnits*box.purchaseCOP*box.replacementPct/100);
  const nodeCost=sum(rows.map(n=>n.cost)),transportCost=sum(results.map(l=>l.cost)),total=nodeCost+transportCost+packageCost;
- const addedKg=sum(rows.map(n=>n.addedKg)),lossKg=sum(rows.map(n=>n.lossKg+(n.rejectedKg??0)));
- const forwardHours=sum(results.map(l=>l.out.durationMin/60))+sum(rows.map(n=>n.hours+n.handlingHours));
- return {product:effectiveProduct(op),initialKg:op.quantity,addedKg,lossKg,acceptedKg:plan.acceptedKg,
-  nodes:rows,legs:results,totalVehicles,returnedVehicles:totalVehicles,returnedUnits:returnedFinal,packageCost,nodeCost,transportCost,total,
+ const transitLossKg=sum(results.map(l=>l.transitLoss));
+ const addedKg=sum(rows.map(n=>n.addedKg)),lossKg=sum(rows.map(n=>n.lossKg+(n.rejectedKg??0)))+transitLossKg;
+ const forwardHours=sum(results.map(l=>l.out.durationMin/60))+sum(rows.map(n=>n.hours+n.handlingHours))+results.length*p.nodeCosts.waitingHours;
+ if(op.mode==='relevo')warnings.push('En relevo cada tramo utiliza su propio conjunto de empaques; se contabiliza su adquisición o uso y retorno a la base del tramo.');
+ if(op.mode==='continuo'&&maxUnits>finalUnits)warnings.push('La carga pierde unidades de empaque en el recorrido; el retorno considera las unidades del último tramo. Los empaques liberados antes del destino no se recuperan automáticamente.');
+ if(results.some(l=>l.transitLoss>0)&&op.rejectPct>0)warnings.push('La merma física declarada por tramo y el rechazo final deben corresponder a fenómenos distintos para evitar duplicidades.');
+ return {product:effectiveProduct(op),initialKg:op.quantity,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
+  nodes:rows,legs:results,totalVehicles,returnedVehicles:totalVehicles,returnedUnits:op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits)),packageCost,nodeCost,transportCost,total,
   perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,
   outboundKm:sum(results.map(l=>l.out.distanceKm)),returnKm:sum(results.map(l=>l.back.distanceKm)),warnings:[...new Set(warnings)]};
 }

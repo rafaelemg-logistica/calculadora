@@ -68,12 +68,13 @@ function servicesPanel(){
  select('Organización del transporte','mode',op.mode,[['continuo','Flota continua · recorre todos los nodos'],['relevo','Flotas independientes · cada tramo retorna a su base']])+
  select('Vehículo de referencia','vehicleId',op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name+' · '+fmt(v.payloadKg,0)+' kg']))+
  select('Conservación de referencia','preservation',op.preservation,preserveOptions)+
- number('Rechazo en destino (%)','rejectPct',op.rejectPct,0,100)+check('Recuperar empaques retornables','returnPackaging',op.returnPackaging)+
+ number('Rechazo en destino (%)','rejectPct',op.rejectPct,0,100)+'<small>Solo deterioro no registrado como merma física de un tramo.</small>'+check('Recuperar empaques retornables','returnPackaging',op.returnPackaging)+
  (op.returnPackaging?number('Recuperación de empaques (%)','returnShare',op.returnShare,0,100):'')+
  '<small>La totalidad de los vehículos retorna. Los costos generalizados incluyen ida y regreso.</small></details>'+
  routePairs().map(({a,b,key},i)=>{const s=op.legs[key]??{};return '<details><summary>Tramo '+(i+1)+' · '+esc(label(a))+' → '+esc(label(b))+'</summary>'+
  (op.mode==='relevo'?select('Vehículo del tramo','leg:'+key+':vehicleId',s.vehicleId??op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name])):'')+
  select('Conservación del tramo','leg:'+key+':preservation',s.preservation??'', [['','Heredar configuración'],...preserveOptions])+
+ number('Merma física durante el tramo (%)','leg:'+key+':transitLossPct',s.transitLossPct??0,0,100)+
  select('Peajes','leg:'+key+':tollMode',s.tollMode??'auto',[['auto','Sugeridos por ruta'],['manual','Importe manual']])+
  ((s.tollMode??'auto')==='manual'?'<div class="fields">'+number('Ida COP/vehículo','leg:'+key+':manualOut',s.manualOut??0)+number('Regreso COP/vehículo','leg:'+key+':manualBack',s.manualBack??0)+'</div>':tollEditor(key))+'</details>';}).join('')+
  '<p class="note">Los tiempos y tarifas de servicios son aproximaciones editables, no precios publicados por el manual.</p>';
@@ -109,9 +110,9 @@ function renderResult(){
  tbl(['Concepto','COP'],[['Servicios, manipulación y tiempo vehicular en nodos',cop(r.nodeCost)],['Transporte ida y retorno',cop(r.transportCost)],['Empaques y recuperación',cop(r.packageCost)],['Total',cop(r.total)]])+'</div>'+
  '<div class="result-card"><h2>Costos por nodo</h2>'+tbl(['Nodo','Recibido kg','Salida kg','Adición kg','Descarte kg','Servicios / manipulación','Costo'],r.nodes.map(n=>[n.name||n.role,fmt(n.receivedKg??n.inputKg),fmt(n.outputKg),fmt(n.addedKg),fmt(n.lossKg+(n.rejectedKg??0)),n.details.map(s=>s.name).join(', ')||'Operaciones básicas',cop(n.cost)]))+
  r.nodes.filter(n=>n.details.length).map(n=>'<details><summary>'+esc(n.name||n.role)+' · detalle de servicios</summary>'+tbl(['Servicio','Entrada kg','Salida kg','Horas','Costo'],n.details.map(s=>[s.name,fmt(s.inputKg),fmt(s.outputKg),fmt(s.hours),cop(s.cost)]))+'</details>').join('')+'</div>'+
- '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Vehículo','Flota','Ida km','Regreso km','Peajes flota','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.back.distanceKm),cop(l.outbound.tolls+l.returning.tolls),cop(l.cost)]))+
+ '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Vehículo','Flota','Ida km','Regreso km','Merma kg','Peajes flota','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.back.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls+l.returning.tolls),cop(l.cost)]))+
  r.legs.map(l=>'<details><summary>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+'</summary>'+tbl(['Componente','Ida','Regreso'],Object.entries({fuel:'Combustible',parts:'Partes y mantenimiento',tires:'Llantas',supplies:'Insumos',time:'Tiempo de circulación',cold:'Refrigeración',tolls:'Peajes'}).map(([k,n])=>[n,cop(l.outbound[k]),cop(l.returning[k])]).concat([['Disposición y preparación de frío',cop(l.fixed+l.coldPrep),'—']]))+'</details>').join('')+'</div>'+
- '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Perfil vial editable, no inferido automáticamente. SICE-TAC es referencia metodológica. El descarte de transporte se aplica una sola vez en destino. Los servicios de transformación no modifican la naturaleza del producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
+ '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Perfil vial editable, no inferido automáticamente. SICE-TAC es referencia metodológica. La merma física por tramo es independiente del rechazo comercial final; no contabilice el mismo deterioro dos veces. Los servicios de transformación no modifican la naturaleza del producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
 }
 function recalc(){
  try{result=calculateAgro(op,routes,catalog);error();}catch(e){result=null;if(step===3)error(e.message);}
@@ -141,7 +142,7 @@ function draw(){
  });
  for(const {key} of routePairs()){
  const row=routes[key];if(!row)continue;
- (choices[key]??[]).forEach((r,i)=>{if(i===(op.legs[key]?.routeIndex??0))return;
+ (choices[key]??[]).forEach((r,i)=>{if(r===row.outbound)return;
  L.polyline(r.coordinates,{color:'#9ba7b8',weight:4,opacity:.8}).on('click',()=>choose(key,i)).addTo(layers);});
  L.polyline(row.returning.coordinates,{color:'#a2a8b2',dashArray:'5 7',weight:4}).addTo(layers);
  L.polyline(row.outbound.coordinates,{color:'#e77932',weight:6,dashArray:row.outbound.source==='osrm'?null:'8 6'}).addTo(layers);
@@ -183,12 +184,14 @@ async function refresh(){
  status('Consultando cada tramo de la red vial…');
  const t=structuredClone(op.parameters.transport);
  const response=await Promise.all(pairs.map(async({a,b,key})=>{
- const [options,returning]=await Promise.all([fetchRoadAlternatives(a,b,t),fetchRoadLeg(b,a,t)]);
+ let options,returning;
+ try{[options,returning]=await Promise.all([fetchRoadAlternatives(a,b,t),fetchRoadLeg(b,a,t)]);}catch{options=[];returning=null;}
  return {key,options:options.length?options:[lineFallback(a,b,t)],returning:returning??lineFallback(b,a,t)};}));
  if(token!==sequence)return;
  for(const {key,options,returning} of response){choices[key]=options;
  const s=legSettings(key);const idx=Number.isInteger(s.routeIndex)&&options[s.routeIndex]?s.routeIndex:0;
- s.routeIndex=idx;routes[key]={outbound:options[idx],returning};}
+ if(options[0].source==='osrm')s.routeIndex=idx;
+ routes[key]={outbound:options[idx],returning};}
  save();fitNeeded=true;draw();renderOptions();recalc();
  status(Object.values(routes).every(x=>x.outbound.source==='osrm'&&x.returning.source==='osrm')?'Ruta vial actualizada en todos los tramos.':'Algún tramo es aproximado; revise distancia y peajes.');
  if(step===2)renderPanel();
@@ -262,6 +265,7 @@ document.addEventListener('click',e=>{
  else if(d.serviceMove){const a=byId(d.serviceMove).services,i=+d.index,j=i+Number(d.direction);if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();renderPanel();recalc();}}
  else if(b.id==='export'&&result){const url=URL.createObjectURL(new Blob([JSON.stringify({operation:op,routes,result},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='calculadora-agrologistica.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 });
+document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-location]'))return;const n=byId(el.dataset.location);if(!n||el.value===n.name)return;n.name=el.value;n.lat=null;n.lng=null;invalidateAdjacent(n.id);save();renderChain();void refresh();});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-location]')){e.preventDefault();void search(e.target.dataset.location);}});
 $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
 $('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=newOperation(op.parameters);step=0;activeNode='origin';save();renderPanel();void refresh();}};
@@ -273,7 +277,7 @@ $('advanced-apply').onclick=()=>{
  try{validateParameters(advancedDraft);const old=op.parameters.transport;op.parameters=structuredClone(advancedDraft);save();$('advanced').close();
  // No sustituir geometrías viales ni la alternativa elegida por editar tarifas.
  const changed=old.fallbackDistanceMultiplier!==op.parameters.transport.fallbackDistanceMultiplier||old.fallbackSpeedKmh!==op.parameters.transport.fallbackSpeedKmh;
- if(changed){for(const {a,b,key} of routePairs()){const r=routes[key];if(!r)continue;if(r.outbound.source==='estimate')r.outbound=lineFallback(a,b,op.parameters.transport);if(r.returning.source==='estimate')r.returning=lineFallback(b,a,op.parameters.transport);}}
+ if(changed){for(const {a,b,key} of routePairs()){const r=routes[key];if(!r)continue;if(r.outbound.source==='estimate'){r.outbound=lineFallback(a,b,op.parameters.transport);choices[key]=[r.outbound];}if(r.returning.source==='estimate')r.returning=lineFallback(b,a,op.parameters.transport);}}
  renderPanel();recalc();draw();status('Parámetros aplicados; se conservó la operación y la selección de ruta.');}
  catch(e){$('advanced-error').textContent=e.message;}
 };
