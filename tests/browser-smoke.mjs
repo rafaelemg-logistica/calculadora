@@ -21,12 +21,25 @@ try{
     mapWidth:document.querySelector('#map').getBoundingClientRect().width,
     mapHeight:document.querySelector('#map').getBoundingClientRect().height,
     active:document.querySelectorAll('#steps button.active').length,
-    logo:document.querySelector('header img').naturalWidth
+    logo:document.querySelector('header img').naturalWidth,
+    resultRects:document.querySelector('#results').hidden?null:(()=>{
+     const rect=id=>{const r=document.querySelector(id).getBoundingClientRect();return {top:r.top,right:r.right,bottom:r.bottom,left:r.left};};
+     return {summary:rect('#result-summary'),map:rect('#result-map-slot'),detail:rect('#result-breakdown'),total:rect('.metric-total')};
+    })()
    }));
    assert.equal(layout.overflow,false,stage+' horizontal overflow at '+width);
    assert.ok(layout.mapWidth>200&&layout.mapHeight>250,stage+' map geometry at '+width);
    assert.equal(layout.active,1);
    assert.ok(layout.logo>0);
+   if(stage==='Resultado'){
+    const {summary,map,detail,total}=layout.resultRects;
+    if(width>900){
+     assert.ok(summary.right<map.left,'Métricas a la izquierda del mapa '+width);
+     assert.ok(Math.abs(summary.top-map.top)<3,'Mapa y resumen alineados '+width);
+    }else assert.ok(summary.bottom<=map.top,'En pantalla pequeña, cifras primero '+width);
+    assert.ok(detail.top>=Math.max(summary.bottom,map.bottom),'Desglose debajo del resumen y mapa '+width);
+    assert.ok(total.top<summary.bottom&&total.left>=summary.left,'Costo total visible dentro del resumen');
+   }
   }
   await page.setViewportSize({width:1440,height:1000});
  }

@@ -343,3 +343,47 @@ dialog details {margin:14px 0;padding:17px;border-radius:15px}
  .result-footer {flex-wrap:wrap}
  .node-cost-detail summary strong,.leg-cost-detail summary strong {float:none;display:block;margin:4px 0 0}
 }
+
+
+/* Result dashboard: figures beside the same live map, with detail underneath. */
+#results {
+ display:grid;
+ grid-template-columns:minmax(0, 42fr) minmax(0, 58fr);
+ gap:20px;
+ align-items:start;
+}
+#result-summary,#result-map-slot {min-width:0}
+#result-summary .result-heading {display:block;margin-bottom:14px}
+#result-summary .result-heading .node-tools {margin-top:9px}
+#result-summary .metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#result-summary .metric {padding:15px;min-width:0}
+#result-summary .metric strong {font-size:clamp(18px,2vw,26px)}
+#result-summary .metric-total {grid-column:1/-1;min-height:104px;padding:20px}
+#result-summary .metric-total strong {font-size:clamp(27px,3.2vw,44px)}
+#result-summary .metric:last-child {grid-column:1/-1}
+#result-map-slot {margin-top:0;align-self:stretch;display:flex;flex-direction:column}
+#result-map-slot .map-side {flex:1;display:flex;flex-direction:column;min-width:0}
+#result-map-slot #map {height:clamp(350px,48vh,530px);min-height:350px;flex:1 0 auto}
+#result-breakdown,.result-footer {grid-column:1/-1}
+#result-breakdown>.result-card:first-child {margin-top:0}
+.result-footer {margin-top:0}
+@media(max-width:900px) {
+ #results {grid-template-columns:minmax(0,1fr);gap:16px}
+ #result-map-slot {display:block}
+ #result-map-slot .map-side {display:block}
+ #result-map-slot #map {height:clamp(340px,48vh,460px);min-height:340px}
+ #result-summary .result-heading {display:flex}
+}
+@media(max-width:600px) {
+ #result-summary .result-heading {display:block}
+ #result-summary .metric {padding:13px}
+ #result-summary .metric-total {min-height:0;padding:18px}
+ #result-summary .metric strong {font-size:19px}
+ #result-summary .metric-total strong {font-size:32px}
+ #result-map-slot #map {height:340px}
+}
+@media(max-width:360px) {
+ #result-summary .metric {padding:11px}
+ #result-summary .metric strong {font-size:17px}
+ #result-summary .metric-total strong {font-size:28px}
+}
