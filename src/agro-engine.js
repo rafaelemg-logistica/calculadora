@@ -1,7 +1,7 @@
 import {defaults as legacyDefaults,validateParameters} from './config.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {hasPoint} from './routing.js';
-import {matchTollsToRoute,tollSelection,tollVehicleKey} from './tolls.js?v=6';
+import {matchTollsToRoute,tollSelection,tollVehicleKey} from './tolls.js?v=8';
 
 export const KEY='calculadora-agrologistica-v1';
 export const PRODUCTS=[
