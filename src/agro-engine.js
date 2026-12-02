@@ -144,6 +144,7 @@ function costTravel(route,leg,count,gross,parameters,tolls,cold){
 export function calculateAgro(op,routes,catalog=[]){
  const plan=planOperation(op),p=op.parameters,t=p.transport,box=plan.box;
  const results=[],warnings=[];let totalVehicles=0;
+ const rc={returnLoadingPerKg:25,returnUnloadingPerKg:20,returnLoadingHours:.5,returnUnloadingHours:.5,...p.nodeCosts};
  // Retorno continuo por los mismos nodos en orden inverso; cada relevo retorna a su base.
  // La flota continua se dimensiona por el tramo más exigente y paga disposición una sola vez.
  const finalUnits=plan.legs.at(-1).units;
@@ -159,7 +160,17 @@ export function calculateAgro(op,routes,catalog=[]){
   if(returnedUnits>maxEmpty*count)throw Error('Los empaques retornados superan la capacidad de regreso.');
   const ot=toll(out,leg,catalog,'ida'),bt=toll(back,leg,catalog,'regreso');
   const outbound=costTravel(out,leg,count,leg.kg+leg.units*box.tareKg,p,ot,leg.preservation==='refrigerado');
-  const returning=costTravel(back,leg,count,returnedUnits*box.tareKg,p,bt,false);
+  const returnGrossKg=returnedUnits*box.tareKg;
+  const returnLoadedVehicles=returnedUnits?Math.ceil(returnedUnits/maxEmpty):0;
+  const returning=costTravel(back,leg,count,returnGrossKg,p,bt,false);
+  const returnLoad=returnedUnits>0&&(op.mode==='relevo'||i===plan.legs.length-1);
+  const returnUnload=returnedUnits>0&&(op.mode==='relevo'||i===0);
+  const returnLoading=returnLoad?returnGrossKg*rc.returnLoadingPerKg:0;
+  const returnUnloading=returnUnload?returnGrossKg*rc.returnUnloadingPerKg:0;
+  const returnHandlingHours=(returnLoad?rc.returnLoadingHours:0)+(returnUnload?rc.returnUnloadingHours:0);
+  const returnHandlingTime=returnHandlingHours*returnLoadedVehicles*t.vehicleTimeCOPPerH*leg.vehicle.costFactor;
+  const returnHandlingCost=returnLoading+returnUnloading+returnHandlingTime;
+  const returnCost=returning.total+returnHandlingCost;
   const fixed=(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
   const coldPrep=(leg.preservation==='refrigerado'&&(op.mode==='relevo'||i===0||plan.legs[i-1].preservation!=='refrigerado'))?count*t.refrigeratedPreCoolH*(leg.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+leg.vehicle.coldEquipmentCOPH):0;
   if(out.source!=='osrm'||back.source!=='osrm')warnings.push('Tramo '+(i+1)+': distancia aproximada en al menos un sentido.');
@@ -171,8 +182,8 @@ export function calculateAgro(op,routes,catalog=[]){
     for(const x of selection.entries)if(x.restriction)warnings.push(x.name+': '+x.restriction+'. La ruta no ha sido validada para camiones.');
    }
   }
-  results.push({...leg,out,back,count,returnedUnits,outbound,returning,fixed,coldPrep,ot,bt,
-   cost:outbound.total+returning.total+fixed+coldPrep});
+  results.push({...leg,out,back,count,returnedUnits,returnGrossKg,returnLoadedVehicles,returnLoading,returnUnloading,returnHandlingHours,returnHandlingTime,returnHandlingCost,returnCost,outbound,returning,fixed,coldPrep,ot,bt,
+   cost:outbound.total+returnCost+fixed+coldPrep});
  }
  // Adjacent legs can match the same toll near a waypoint; flag it instead of silently deducing a free pass.
  for(const side of ['ot','bt']){
@@ -206,15 +217,21 @@ export function calculateAgro(op,routes,catalog=[]){
  const purchase=op.packagingIncluded?0:maxUnits*(box.returnable?box.purchaseCOP/box.cycles:box.purchaseCOP);
  const washed=op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits));
  const packageCost=purchase+washed*box.washingCOP+(op.packagingIncluded||!box.returnable?0:maxUnits*box.purchaseCOP*box.replacementPct/100);
+ const returnTravelCost=sum(results.map(l=>l.returning.total)),returnHandlingCost=sum(results.map(l=>l.returnHandlingCost)),returnWashingCost=washed*box.washingCOP;
+ const returnCost=returnTravelCost+returnHandlingCost+returnWashingCost;
+ const returnDriveHours=sum(results.map(l=>l.back.durationMin/60)),returnHandlingHours=sum(results.map(l=>l.returnHandlingHours));
+ const returnTolls=sum(results.map(l=>l.returning.tolls));
+ const returnPending=results.filter(l=>(l.settings.tollMode??'auto')==='auto'&&(l.back.source!=='osrm'||!l.bt.entries.length||l.bt.missing.length||l.bt.review?.length)).length;
  const nodeCost=sum(rows.map(n=>n.cost)),transportCost=sum(results.map(l=>l.cost)),total=nodeCost+transportCost+packageCost;
  const transitLossKg=sum(results.map(l=>l.transitLoss));
  const addedKg=sum(rows.map(n=>n.addedKg)),lossKg=sum(rows.map(n=>n.lossKg+(n.rejectedKg??0)))+transitLossKg;
  const forwardHours=sum(results.map(l=>l.out.durationMin/60))+sum(rows.map(n=>n.hours+n.handlingHours))+results.length*p.nodeCosts.waitingHours;
+ warnings.push('El regreso supone vehículos sin carga comercial, sin refrigeración, con los empaques vacíos recuperados. Cargue y descargue de empaques usan tarifas y tiempos editables; no se supone anidamiento ni ingreso por carga de retorno.');
  if(op.mode==='relevo')warnings.push('En relevo cada tramo utiliza su propio conjunto de empaques; se contabiliza su adquisición o uso y retorno a la base del tramo.');
  if(op.mode==='continuo'&&maxUnits>finalUnits)warnings.push('La carga pierde unidades de empaque en el recorrido; el retorno considera las unidades del último tramo. Los empaques liberados antes del destino no se recuperan automáticamente.');
  if(results.some(l=>l.transitLoss>0)&&op.rejectPct>0)warnings.push('La merma física declarada por tramo y el rechazo final deben corresponder a fenómenos distintos para evitar duplicidades.');
  return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
   nodes:rows,legs:results,totalVehicles,returnedVehicles:totalVehicles,returnedUnits:op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits)),packageCost,nodeCost,transportCost,total,
-  perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,
+  perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,returnTravelCost,returnHandlingCost,returnWashingCost,returnCost,returnDriveHours,returnHandlingHours,returnHours:returnDriveHours+returnHandlingHours,returnTolls,returnPending,returnVehicleKm:sum(results.map(l=>l.back.distanceKm*l.count)),returnLegs:(op.mode==='continuo'?[...results].reverse():results).map(l=>({key:l.key,from:l.to,to:l.from})),
   outboundKm:sum(results.map(l=>l.out.distanceKm)),returnKm:sum(results.map(l=>l.back.distanceKm)),warnings:[...new Set(warnings)]};
 }

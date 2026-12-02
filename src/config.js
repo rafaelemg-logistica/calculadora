@@ -52,6 +52,7 @@ export const DEFAULTS = {
     ],
     nodeCosts: {loadingPerKg:25,unloadingPerKg:20,loadingHours:1.5,
       unloadingHours:1.5,waitingHours:0.5,
+      returnLoadingPerKg:25,returnUnloadingPerKg:20,returnLoadingHours:0.5,returnUnloadingHours:0.5,
       dryStorageCOPPerPalletMonth:35000,coldStorageCOPPerPalletMonth:80000,
       palletFootprintM2:1.2,storageBillingDaysPerMonth:30},
     transport: {
@@ -139,6 +140,7 @@ export function validateParameters(p){
  for(const [k,v] of Object.entries(p.nodeCosts)){
    if(typeof v==='number')nonneg(v,'Operaciones / '+k);
  }
+ for(const k of ['returnLoadingPerKg','returnUnloadingPerKg','returnLoadingHours','returnUnloadingHours'])if(Object.hasOwn(p.nodeCosts,k))nonneg(p.nodeCosts[k],'Regreso / '+k);
  positive(p.nodeCosts.palletFootprintM2,'Área de estiba');
  positive(p.nodeCosts.storageBillingDaysPerMonth,'Días de facturación');
  for(const k of ['dieselCOPPerGallon','fallbackDistanceMultiplier','fallbackSpeedKmh','routeMultiplier'])

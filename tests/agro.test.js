@@ -164,3 +164,33 @@ test('Peajes nacionales por sentido se multiplican por flota y cambios de catego
  op.parameters.vehicles.find(v=>v.id==='C2').tollCategory='V';
  const b=calculateAgro(op,routes,[station]);assert.equal(b.legs[0].outbound.tolls,30000*b.legs[0].count);
 });
+
+test('Regreso independiente: distancia, combustible, peajes, manejo de empaques y costo concilian',()=>{
+ const {op,routes}=model(3);op.returnShare=50;
+ op.legs['origin>mid0']={tollMode:'manual',manualOut:1000,manualBack:2000};
+ const r=calculateAgro(op,routes),p=op.parameters;
+ assert.equal(r.returnedUnits,137);assert.equal(r.returnLegs[0].from,'destination');assert.equal(r.returnLegs[1].to,'origin');
+ close(r.returnDriveHours,4.4);close(r.returnHandlingHours,1);
+ close(r.returnCost,r.returnTravelCost+r.returnHandlingCost+r.returnWashingCost);
+ close(r.returnWashingCost,137*p.packaging[0].washingCOP);
+ close(r.returnHandlingCost,137*1.9*(p.nodeCosts.returnLoadingPerKg+p.nodeCosts.returnUnloadingPerKg)+p.transport.vehicleTimeCOPPerH);
+ assert.equal(r.legs[0].returnLoading,0);assert.equal(r.legs[1].returnUnloading,0);
+ assert.equal(r.legs[0].returning.tolls,2000);
+ for(const l of r.legs)close(legCostRows(l).reduce((x,y)=>x+y.cost,0),l.cost);
+ const empty=structuredClone(op);empty.returnPackaging=false;const q=calculateAgro(empty,routes);
+ assert.equal(q.returnedUnits,0);assert.equal(q.returnHandlingCost,0);assert.equal(q.returnWashingCost,0);
+ assert.equal(q.returnedVehicles,r.returnedVehicles);assert.ok(q.returnTravelCost>0);assert.ok(q.returnCost<r.returnCost);
+});
+test('Regreso por relevo manipula empaques en cada base y no atribuye refrigeración de ida',()=>{
+ const {op,routes}=model(3);op.mode='relevo';op.preservation='refrigerado';
+ const r=calculateAgro(op,routes);
+ assert.equal(r.returnedUnits,550);assert.equal(r.returnHandlingHours,2);
+ assert.ok(r.legs.every(l=>l.returnLoading>0&&l.returnUnloading>0&&l.returning.cold===0));
+});
+test('Cambio de ruta de regreso afecta solo el regreso y no el despacho',()=>{
+ const {op,routes}=model();const a=calculateAgro(op,routes);
+ routes['origin>destination'].returning=leg(165,3.3);
+ const b=calculateAgro(op,routes);
+ close(a.legs[0].outbound.total,b.legs[0].outbound.total);close(b.returnKm,165);close(b.returnDriveHours,3.3);
+ assert.ok(b.returnCost>a.returnCost);assert.ok(b.total>a.total);assert.equal(a.acceptedKg,b.acceptedKg);
+});
