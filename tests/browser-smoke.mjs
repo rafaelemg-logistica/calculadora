@@ -130,7 +130,9 @@ try{
  await page.locator('.segment-editor details summary').click();
  const tollSelector='[data-toll="origin>'+mid+'"][data-direction="tollOut"][data-id="guayabal"]';
  await page.locator(tollSelector+'[data-field="category"]').waitFor();
- assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),false);
+ assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),true);
+ assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'32100');
+ assert.match(await page.locator('.segment-editor').innerText(),/Se debe confirmar valor, sentido u otro/);
  await page.locator(tollSelector+'[data-field="category"]').selectOption('III');
  assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'23100');
  assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),true);
