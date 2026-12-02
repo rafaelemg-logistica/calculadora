@@ -5,6 +5,7 @@
  * ni vigencia de tarifas. Los candidatos se revisan y se pueden excluir en pantalla.
  */
 export const TOLL_CATALOG_VERSION='2026-v8';
+export const TOLL_CONFIRMATION='Se debe confirmar valor, sentido u otro';
 export const tollVehicleKey=v=>v?String(v.id)+':'+String(v.tollCategory):'';
 const radians=degrees=>degrees*Math.PI/180;
 const validCoord=point=>Number.isFinite(point?.lat)&&Number.isFinite(point?.lng)
@@ -51,9 +52,9 @@ export function distanceToSegmentM(point,a,b){
   return {distanceM:Math.hypot(ax+t*dx,ay+t*dy),fraction:t};
 }
 
-export function matchTollsToRoute(route,tolls,category,toleranceM=160){
+export function matchTollsToRoute(route,tolls,category,toleranceM=300){
   // Nunca atribuir peajes a una línea recta de contingencia.
-  if(route?.source!=='osrm'||!Array.isArray(route.coordinates)||route.coordinates.length<3)return [];
+  if(route?.source!=='osrm'||!Array.isArray(route.coordinates)||route.coordinates.length<2)return [];
   const coords=route.coordinates;
   const lengths=[];let total=0;
   for(let i=1;i<coords.length;i++){
@@ -63,7 +64,7 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=160){
   }
   const found=[];
   for(const toll of tolls){
-    if(toll.v8?(toll.layer==='OCULTO'||toll.retired):toll.v5&&toll.routeUse==='EXCLUIR')continue;
+    if(!toll.v8&&toll.v5&&toll.routeUse==='EXCLUIR')continue;
     let nearest=Infinity,progress=0, traveled=0;
     const point=[toll.lat,toll.lng];
     for(let i=1;i<coords.length;i++){
@@ -71,7 +72,7 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=160){
       if(test.distanceM<nearest){nearest=test.distanceM;progress=traveled+test.fraction*lengths[i-1];}
       traveled+=lengths[i-1];
     }
-    if(nearest<=toleranceM){
+    if(nearest<=(toll.v8?toleranceM:Math.min(toleranceM,160))){
       const needsCategory=Boolean(toll.v8||toll.v5&&Object.keys(toll.vehicleDescriptions??{}).length);
       found.push({
         ...toll,category,needsCategory,
@@ -88,7 +89,7 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=160){
 export function referenceRate(toll,category){
   if(toll.v8){
     const t=toll.tariffs?.[category];
-    if(!t||!t.visible||t.retired)return null;
+    if(!t||t.retired||(!t.visible&&toll.layer!=='OCULTO'))return null;
     return Number.isFinite(t.effective)&&t.effective>=0?t.effective:Number.isFinite(t.nominal)&&t.nominal>0?t.nominal:null;
   }
   const effective=toll.effectiveRates?.[category];
@@ -96,21 +97,59 @@ export function referenceRate(toll,category){
   const nominal=toll.rates?.[category];
   return Number.isFinite(nominal)&&nominal>0?nominal:null;
 }
+// Resolve ordinary vehicle classes when station descriptions support a match.
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+export function v8CategoryOptions(toll){
+ return Object.keys(toll.tariffs??{}).filter(k=>!toll.tariffs[k].retired&&(toll.tariffs[k].visible||toll.layer==='OCULTO'));
+}
+function defaultV8Category(toll,vehicleKey){
+ const vehicle=vehicleKey.split(':')[0],ordinary=v8CategoryOptions(toll).filter(k=>/^(I|II|III|IV|V|VI|VII|II-C2P|II-C2G|IIB|IIC)$/.test(k));
+ const desc=k=>norm(toll.tariffs[k].description||toll.vehicleDescriptions?.[k]);
+ const find=regex=>ordinary.find(k=>regex.test(desc(k)));
+ const configured=toll.category,standard={LIV:'II',C2:'IV',C3:'V',TRACTO:'VI'}[vehicle];
+ let mapped;
+ if(standard===configured){
+  if(vehicle==='LIV')mapped=find(/camiones? pequenos|carga pequenos/)||find(/bus.*camion|camion.*2 ejes|carga dos ejes/);
+  if(vehicle==='C2')mapped=find(/camiones? grandes|carga dos ejes/)||find(/bus.*camion|camion.*2 ejes/);
+  if(vehicle==='C3')mapped=find(/3\s*(?:y|[–-])\s*4\s*ejes/);
+  if(vehicle==='TRACTO')mapped=find(/(?:^|\s)5 ejes/);
+ }
+ if(mapped)return mapped;
+ if(!ordinary.includes(configured))return '';
+ const description=desc(configured);
+ if(description&&standard===configured){
+  if(vehicle==='LIV'||vehicle==='C2'){
+   if(/(?:3\s*(?:y|[–-])\s*4|5|6)\s*ejes/.test(description)||/bus/.test(description)&&!/camion|carga/.test(description))return '';
+  }
+  if(vehicle==='C3'&&!/3\s*(?:y|[–-])\s*4/.test(description))return '';
+  if(vehicle==='TRACTO'&&!/5 ejes/.test(description))return '';
+ }
+ return configured;
+}
+function v8NoCharge(toll){
+ return /desmontado|cobro eliminado|conteo \/ aforo sin cobro|suspendido segun resolucion|no instalacion documentada|instalacion pendiente/.test(norm(toll.chargeStatus));
+}
 export function tollSelection(matches,overrides={},vehicleKey=''){
   const entries=matches.map(match=>{
     const saved=overrides[match.id]??{};
     // Do not carry an override from a different vehicle or from the former regional catalog.
     const custom=match.v5&&saved.vehicleKey!==vehicleKey?{}:saved;
     if(match.v8){
-      const category=typeof custom.category==='string'?custom.category:'';
+      const allowed=v8CategoryOptions(match);
+      const explicit=typeof custom.category==='string'&&allowed.includes(custom.category);
+      const category=explicit?custom.category:defaultV8Category(match,vehicleKey);
       const tariff=match.tariffs?.[category];
-      const categoryResolved=Boolean(category&&tariff?.visible&&!tariff.retired);
-      const eligible=Boolean(categoryResolved&&match.layer==='PRINCIPAL'&&match.routeEnabled&&tariff.eligible&&referenceRate(match,category)!==null);
-      const enabled=eligible&&custom.enabled!==false;
-      const rateCOP=categoryResolved?referenceRate(match,category):null;
-      const manual=eligible&&Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0;
-      return {...match,category,categoryResolved,eligible,enabled,rateCOP:manual?custom.rateCOP:rateCOP,
-        rateOrigin:!categoryResolved?'Elige categoría':manual?'Valor ajustado por usuario':Number.isFinite(tariff.effective)?'Cobro efectivo documentado':'Tarifa nominal de referencia',
+      const categoryResolved=Boolean(category&&allowed.includes(category));
+      const documentedNoCharge=v8NoCharge(match);
+      const manual=Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0;
+      const rateCOP=manual?custom.rateCOP:documentedNoCharge?0:categoryResolved?referenceRate(match,category):null;
+      const enabled=custom.enabled!==false;
+      const needsConfirmation=Boolean(!match.routeEnabled||match.layer!=='PRINCIPAL'||!tariff?.eligible||!categoryResolved||!explicit||
+       match.rule||match.restriction||match.alerts||match.chargeGroup||!match.direction||!/(ambos sentidos|bidireccional)/i.test(match.direction)||
+       match.distanceM>160||rateCOP===null||documentedNoCharge||manual||/validar|verificar|pendiente|no recertificada/i.test([match.chargeStatus,tariff?.scope,tariff?.status,tariff?.reason].join(' ')));
+      return {...match,category,categoryResolved,eligible:rateCOP!==null,enabled,rateCOP,documentedNoCharge,needsConfirmation,
+        observation:needsConfirmation?TOLL_CONFIRMATION:'',
+        rateOrigin:manual?'Valor ajustado por usuario':documentedNoCharge?'Sin cobro según la base':rateCOP===null?'Sin tarifa para este vehículo':Number.isFinite(tariff?.effective)?'Cobro efectivo documentado':'Tarifa nominal de referencia',
         tariffDate:tariff?.date??'',tariffSource:tariff?.source??'',scope:tariff?.scope??'',tariffStatus:tariff?.status??'',tariffReason:tariff?.reason??''};
     }
     const category=typeof custom.category==='string'&&custom.category?custom.category:match.category;
@@ -129,7 +168,7 @@ export function tollSelection(matches,overrides={},vehicleKey=''){
     entries,
     perTrip:entries.reduce((sum,toll)=>sum+(toll.enabled?(toll.rateCOP??0):0),0),
     missing:entries.filter(toll=>toll.enabled&&toll.rateCOP===null).map(toll=>toll.name),
-    review:entries.filter(toll=>toll.v5&&(!toll.enabled||!toll.categoryResolved||(!toll.v8&&toll.routeUse==='REVISIÓN MANUAL')||toll.restriction||toll.rule)).map(toll=>toll.name),
+    review:entries.filter(toll=>toll.v8?toll.needsConfirmation:toll.v5&&(!toll.enabled||!toll.categoryResolved||toll.routeUse==='REVISIÓN MANUAL'||toll.restriction||toll.rule)).map(toll=>toll.name),
     groups:[...groups].filter(([,names])=>names.length>1).map(([group,names])=>({group,names})),
     included:entries.filter(toll=>toll.enabled)
   };
