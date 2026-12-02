@@ -64,7 +64,9 @@ try{
  await page.route('https://router.project-osrm.org/**',route=>{
   const u=new URL(route.request().url()),parts=u.pathname.split('/').at(-1).split(';').map(p=>p.split(',').map(Number));
   const [a,b]=parts,d=Math.hypot(a[0]-b[0],a[1]-b[1])*110000;
-  const make=(factor,bend)=>({distance:d*factor,duration:d*factor/14,geometry:{coordinates:[a,[(a[0]+b[0])/2+bend,(a[1]+b[1])/2],b]}});
+  // Controlled route fixture passes through the real V5 Guayabal station.
+  const guayabal=[-74.483185,4.883413];
+  const make=(factor,bend)=>({distance:d*factor,duration:d*factor/14,geometry:{coordinates:[a,guayabal,[(a[0]+b[0])/2+bend,(a[1]+b[1])/2],b]}});
   return json(route,{code:'Ok',routes:[make(1.15,.02),make(1.45,.12)]});
  });
  await page.goto('http://127.0.0.1:5173/');
@@ -125,6 +127,16 @@ try{
  assert.equal(await page.locator('#service-picker').count(),0);
  await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
  assert.match(await page.locator('.editor-heading').innerText(),/Origen.*Acopio/);
+ await page.locator('.segment-editor details summary').click();
+ const tollSelector='[data-toll="origin>'+mid+'"][data-direction="tollOut"][data-id="guayabal"]';
+ await page.locator(tollSelector+'[data-field="category"]').waitFor();
+ assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),false);
+ await page.locator(tollSelector+'[data-field="category"]').selectOption('III');
+ assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'23100');
+ assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),true);
+ await page.locator(tollSelector+'[data-field="rateCOP"]').fill('24000');
+ await page.locator(tollSelector+'[data-field="rateCOP"]').press('Tab');
+ assert.equal((await saved()).legs['origin>'+mid].tollOut.guayabal.rateCOP,24000);
  await page.locator('[data-op="leg:origin>'+mid+':tollMode"]').selectOption('manual');
  assert.equal(await page.locator('[data-edit-leg="origin>'+mid+'"]').getAttribute('aria-pressed'),'true');
  await page.locator('[data-op="leg:origin>'+mid+':manualOut"]').fill('12000');

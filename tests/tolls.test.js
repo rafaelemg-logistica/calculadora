@@ -91,11 +91,12 @@ test('Papiros y Turbaco: cobra efectivo cero o 15900 según categoría, solo al 
  assert.equal(tollSelection(m,{turbaco:{enabled:true,vehicleKey:'C2:IV'}},'C2:IV').perTrip,15900);
 });
 test('Categorías propias de estación exigen elección; no hereda tarifa de otro vehículo',()=>{
- const t=nationalCatalog.find(x=>x.vehicleDescriptions?.['II-C2P']);
+ const amoladero=national.features.find(f=>f.properties.id==='departamental-amoladero');assert.equal(amoladero.geometry,null);assert.equal(amoladero.properties.rates['II-C2P'],11100);
+ const t=nationalCatalog.find(x=>x.id==='guayabal');
  assert.ok(t);const m=matchTollsToRoute(through(t),[t],'IV');
  assert.equal(tollSelection(m,{},'C2:IV').entries[0].categoryResolved,false);
- const o={[t.id]:{category:'II-C2P',enabled:true,vehicleKey:'C2:IV'}};
- assert.equal(tollSelection(m,o,'C2:IV').entries[0].rateCOP,t.rates['II-C2P']);
+ const o={[t.id]:{category:'III',enabled:true,vehicleKey:'C2:IV'}};
+ assert.equal(tollSelection(m,o,'C2:IV').entries[0].rateCOP,t.rates['III']);
  assert.equal(tollSelection(m,o,'TRACTO:VI').entries[0].enabled,false);
 });
 test('Reglas de cobro conjunto se muestran sin asumir descuentos',()=>{

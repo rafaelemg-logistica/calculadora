@@ -116,7 +116,7 @@ function transportPanel(){
 function tollEditor(key){
  const row=routes[key];if(!row)return '<small>Ubica los lugares para consultar los peajes.</small>';
  const s=op.legs[key]??{},v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:s.vehicleId??op.vehicleId));
- return '<p class="plain-hint">Base Colombia 2026 V5. Los peajes son estimados por cercanía a la ruta. Verifica categoría, sentido y cobro. Los de revisión manual no se suman hasta que los actives.</p>'+['outbound','returning'].map((direction,i)=>{
+ return '<p class="plain-hint">Base Colombia 2026 V5. Los peajes son estimados por cercanía a la ruta. La categoría del vehículo es una referencia; cada concesión puede usar categorías distintas. Verifica categoría, sentido y cobro. Los de revisión manual no se suman hasta que los actives.</p>'+['outbound','returning'].map((direction,i)=>{
   const field=i?'tollBack':'tollOut',matches=matchTollsToRoute(row[direction],catalog,v?.tollCategory??'I');
   const sel=tollSelection(matches,s[field]??{},tollVehicleKey(v));
   return '<h3>Peajes '+(i?'regreso':'ida')+' · '+cop(sel.perTrip)+' por vehículo</h3>'+ (sel.entries.map(x=>{
@@ -163,7 +163,7 @@ function renderResult(){
   const data=roundedCostRows(rows,total);
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
  };
- const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Sentido','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],[['Ida',l.ot],['Regreso',l.bt]].flatMap(([dir,s])=>s.entries.map(x=>[x.name,dir,x.categoryResolved?x.category:'Por elegir',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),x.enabled?'Incluido (estimado)':'No incluido',cop(x.enabled?(x.rateCOP??0)*l.count:0)])))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls+l.returning.tolls)+'. Los candidatos por cercanía no certifican el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls+l.returning.tolls)+'</p>');
+ const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Sentido','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],[['Ida',l.ot],['Regreso',l.bt]].flatMap(([dir,s])=>s.entries.map(x=>[x.name,dir,x.categoryResolved?x.category:'Por elegir',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),x.enabled?'Incluido (estimado)':'No incluido',cop(x.enabled?(x.rateCOP??0)*l.count:0)])))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls+l.returning.tolls)+'. Revisa la categoría y el sentido de cobro en Transporte. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls+l.returning.tolls)+'</p>');
  const generalRows=[
   {cells:['Servicios, cargue, descargue, espera y frío en los lugares'],cost:r.nodeCost},
   {cells:['Transporte de ida y regreso'],cost:r.transportCost},

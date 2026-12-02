@@ -174,6 +174,16 @@ export function calculateAgro(op,routes,catalog=[]){
   results.push({...leg,out,back,count,returnedUnits,outbound,returning,fixed,coldPrep,ot,bt,
    cost:outbound.total+returning.total+fixed+coldPrep});
  }
+ // Adjacent legs can match the same toll near a waypoint; flag it instead of silently deducing a free pass.
+ for(const side of ['ot','bt']){
+  const seen=new Map(),groups=new Map();
+  for(const l of results){
+   for(const x of l[side].entries??[]){
+    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos ('+(side==='ot'?'ida':'regreso')+'); revisa si corresponde a un solo paso.');seen.set(x.id,l.key);}
+    if(x.chargeGroup){const previous=groups.get(x.chargeGroup);if(previous&&previous.key!==l.key&&previous.id!==x.id)warnings.push('Grupo de cobro '+x.chargeGroup+' en varios tramos: verifica condiciones del segundo paso.');groups.set(x.chargeGroup,{key:l.key,id:x.id});}
+   }
+  }
+ }
  const rows=plan.nodes.map((row,i)=>{
   const previous=results[i-1],next=results[i];
   // No descargue/cargue implícito en una parada continua sin servicios. Con servicios
