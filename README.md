@@ -4,7 +4,7 @@ Aplicación: https://rafaelemg-logistica.github.io/calculadora/
 
 Calculadora multiproducto basada en nodos geográficos y arcos de transporte. Incluye una plantilla técnica de mango fresco, catálogo editable de servicios, rutas alternativas, peajes, conservación y retorno de toda la flota. Para otros productos se registra el nombre y se ajustan los parámetros técnicos.
 
-- Seleccione producto y kg netos; ubique origen/destino.
+- Seleccione producto, unidad de empaque, kg netos por unidad y número entero de empaques. El peso total, tara y volumen se calculan automáticamente; después ubique origen/destino.
 - Agregue nodos intermedios, ubíquelos o arrástrelos, reordénelos y elija servicios.
 - Configure flota continua o relevo, conservación, pérdidas y peajes por tramo.
 - Consulte resultado por nodo y arco; aplique parámetros avanzados sin perder la operación.

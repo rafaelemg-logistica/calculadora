@@ -40,8 +40,14 @@ try{
  await page.locator('#map.leaflet-container').waitFor();
  assert.equal(await page.title(),'Calculadora Agrologística · RAP-E Región Central');
  await page.waitForFunction(()=>document.querySelector('header img').naturalWidth>0);
- assert.equal(await page.locator('[data-op="quantity"]').inputValue(),'');
- await page.locator('[data-op="quantity"]').fill('5500');
+ assert.equal(await page.locator('[data-op="packageCount"]').inputValue(),'');
+ await page.locator('[data-op="packageKg"]').fill('20');
+ await page.locator('[data-op="packageCount"]').fill('275');
+ assert.match(await page.locator('#dispatch-summary').innerText(),/5\.500|5500/);
+ await page.locator('[data-op="packageCount"]').fill('275.5');
+ await page.locator('#next').click();
+ assert.match(await page.locator('#error').innerText(),/entero/);
+ await page.locator('[data-op="packageCount"]').fill('275');
  await page.locator('#next').click();
  async function locate(id,name){
   await page.locator('[data-location="'+id+'"]').fill(name);
@@ -90,6 +96,7 @@ try{
  assert.deepEqual(final.nodes,snapshot.nodes);
  assert.equal(final.legs['origin>'+mid].routeIndex,1);
  assert.equal(final.parameters.nodeCosts.loadingPerKg,50);
+ assert.equal(final.packageKg,20);assert.equal(final.packageCount,275);assert.equal(final.quantity,5500);
  assert.equal(final.nodes[1].services[0].addedKg,1000);
  assert.match(await page.locator('#results').innerText(),/6\.500|6500/);
  await page.setViewportSize({width:390,height:844});

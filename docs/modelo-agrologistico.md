@@ -4,7 +4,7 @@
 
 | Entidad | Atributos | Regla |
 |---|---|---|
-| Producto | nombre, kg netos, madurez (mango), empaque, recuperación | Mango es plantilla; otros productos usan parámetros propios. |
+| Producto | nombre, unidad de empaque, kg netos/unidad, número de unidades, kg netos derivados, madurez (mango), recuperación | Mango es plantilla; otros productos usan parámetros propios. |
 | Nodo | id estable, rol, coordenadas, posición, servicios ordenados | Origen y destino obligatorios; hasta diez intermedios editables. |
 | Servicio | categoría, tarifa COP, unidad (kg/lote/kg-día), costo fijo, horas, descarte, adición de kg | Se cobra sobre su entrada; la adición solo se admite en consolidación del mismo producto. |
 | Tramo | IDs origen/destino, alternativa vial, vehículo, conservación, peajes, merma | Ruta de ida y consulta independiente de regreso. |
@@ -36,3 +36,7 @@ Transporte generalizado: combustible según perfil de terreno y peso, partes, ll
 Producto → ruta y nodos → servicios y transporte → resultado. El mapa permanece visible y se recalcula al crear, mover, eliminar, reordenar o seleccionar alternativa. Los parámetros avanzados se editan en un diálogo local y se aplican sin resetear nodos ni elecciones. Estado guardado en el navegador. Resultado por nodo/tramo, balance físico y económico, retorno y exportación JSON.
 
 Se conserva la aplicación anterior en legacy-mango.html y sus pruebas para no perder comparabilidad histórica. Las pruebas nuevas cubren balance, selección, costos por tramo, retorno, empaques, tarifas, rutas aproximadas y presencia de activos. La validación automática no certifica servicios externos, vigencia de peajes, costos reales ni factibilidad de vías para camiones.
+
+## Despacho por unidad de empaque
+
+El usuario indica tipo de empaque, peso neto efectivo por unidad (positivo y no superior a su capacidad de referencia) y número entero positivo de unidades. Q = N × q; peso bruto = Q + N × tara; volumen exterior = N × largo × ancho × alto. El motor usa el número físico de empaques, no el cociente entre masa y capacidad nominal. Para tramos posteriores a servicios que alteran la masa se estima la cantidad de unidades redondeando hacia arriba con el peso neto declarado por unidad; se presupone redistribución de producto y no se modela aún el seguimiento individual de cajas. El campo anterior de kg es derivado, no editable. Las operaciones anteriores se migran a unidades estimadas y peso medio conservando la masa. Reducir la capacidad nominal por debajo del peso declarado se rechaza sin modificar la operación.

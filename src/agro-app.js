@@ -1,4 +1,4 @@
-import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,validateOperation,calculateAgro} from './agro-engine.js?v=1';
+import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,validateOperation,calculateAgro} from './agro-engine.js?v=2';
 import {defaults,validateParameters} from './config.js';
 import {hasPoint,fetchRoadAlternatives,fetchRoadLeg,lineFallback} from './routing.js';
 import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode.js';
@@ -7,8 +7,8 @@ const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No definido':'$ '+fmt(x,0);
 let op=newOperation(),step=0,activeNode='origin',routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){validateParameters(saved.parameters);op=saved;}}catch{}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(op));}catch{}};
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){validateParameters(saved.parameters);op=migrateDispatch(saved);}}catch{}
+const save=()=>{try{op.quantity=dispatchFromPackages(op).netKg;}catch{op.quantity=null;}try{localStorage.setItem(KEY,JSON.stringify(op));}catch{}};
 const color=n=>n.role==='origen'?'origin':n.role==='destino'?'dest':'mid';
 const hex=n=>n.role==='origen'?'#0d8944':n.role==='destino'?'#86399b':'#09a4de';
 const label=(n,i=op.nodes.indexOf(n))=>n.name|| (n.role==='origen'?'Origen':n.role==='destino'?'Destino':'Nodo '+i);
@@ -23,15 +23,33 @@ function number(label,id,value,min=0,max='',step='any'){return '<label>'+esc(lab
 function select(label,id,value,options){return '<label>'+esc(label)+'<select data-op="'+esc(id)+'">'+options.map(([v,n])=>option(v,n,value)).join('')+'</select></label>';}
 function check(label,id,value){return '<label class="check"><input type="checkbox" data-op="'+esc(id)+'" '+(value?'checked':'')+'>'+esc(label)+'</label>';}
 const preserveOptions=[['ambiente','Ambiente ventilado'],['refrigerado','Refrigerado']];
+function dispatchSummary(){
+ const box=effectivePackaging(op);
+ try{
+  const d=dispatchFromPackages(op);
+  return '<strong>'+fmt(d.units,0)+' unidades · '+fmt(d.netKg,3)+' kg netos</strong><small>Peso bruto con tara: '+fmt(d.grossKg,3)+' kg · Volumen exterior: '+fmt(d.volumeM3,3)+' m³</small>';
+ }catch(e){
+  return '<strong>— kg netos</strong><small>'+esc(op.packageKg===null||op.packageCount===null?'Indique el peso por unidad y el número de empaques.':e.message)+'</small>';
+ }
+}
+function updateDispatchSummary(){
+ const el=$('dispatch-summary');if(el)el.innerHTML=dispatchSummary();
+}
 function productPanel(){
- return '<h2>¿Qué producto vas a transportar?</h2><p>Ingrese el peso neto disponible antes de los servicios que seleccione en origen.</p>'+
+ const box=effectivePackaging(op);
+ return '<h2>¿Qué producto vas a transportar?</h2><p>Configure el despacho a partir de la unidad de empaque. El peso total se calcula automáticamente.</p>'+
  select('Producto','product',op.product,PRODUCTS.map(x=>[x.id,x.name]))+
  (op.product==='generic'?'<label>Nombre del producto<input data-op="customProduct" value="'+esc(op.customProduct)+'" placeholder="Ej. papa, mora, plátano"></label>':'')+
- '<div class="fields">'+number('Cantidad neta (kg)','quantity',op.quantity,.001,10000000)+
- (op.product==='mango'?select('Madurez','ripeness',op.ripeness,[['verde','Verde maduro'],['pinton','Pintón'],['maduro','Maduro']]):'')+'</div>'+
- select('Empaque','packagingId',op.packagingId,op.parameters.packaging.map(x=>[x.id,x.name]))+
+ (op.product==='mango'?select('Madurez','ripeness',op.ripeness,[['verde','Verde maduro'],['pinton','Pintón'],['maduro','Maduro']]):'')+
+ select('1. Unidad de empaque','packagingId',op.packagingId,op.parameters.packaging.map(x=>[x.id,x.name]))+
+ '<div class="fields">'+
+ number('2. Peso neto por unidad (kg)','packageKg',op.packageKg,.001,box.capacityKg)+
+ number('3. Número de unidades de empaque','packageCount',op.packageCount,1,10000000,1)+'</div>'+
+ '<small>Capacidad de referencia: '+fmt(box.capacityKg,3)+' kg/unidad · Tara: '+fmt(box.tareKg,3)+' kg/unidad. Todos los empaques se consideran del mismo peso neto.</small>'+
+ '<div class="note" id="dispatch-summary" aria-live="polite">'+dispatchSummary()+'</div>'+
  check('El costo de adquisición del empaque está incluido en el producto','packagingIncluded',op.packagingIncluded)+
- '<div class="note">'+(op.product==='mango'?'Manual AGROSAVIA–RAP-E: hasta 20 kg para mango verde y 10 kg para mango maduro. Almacenamiento recomendado cerca de 13 °C, humedad 85–90 %.':'Para otros productos ajuste la capacidad, la tara y las condiciones de conservación en Parámetros avanzados.')+'</div>';
+ '<div class="note">'+(op.product==='mango'?'Manual AGROSAVIA–RAP-E: hasta 20 kg para mango verde y 10 kg para mango maduro. Almacenamiento recomendado cerca de 13 °C, humedad 85–90 %.':'Para otros productos ajuste la capacidad, la tara y las condiciones de conservación en Parámetros avanzados.')+'</div>'+
+ '<small>La cantidad inicial corresponde al producto disponible antes de los servicios en origen. Si hay selección, descarte o consolidación, las unidades posteriores se estiman con el peso neto por empaque indicado.</small>';
 }
 function nodesPanel(){
  const endpoints=op.nodes[0]&&hasPoint(op.nodes[0])&&hasPoint(op.nodes.at(-1));
@@ -91,7 +109,7 @@ function tollEditor(key){
 }
 function renderPanel(){
  $('panel').innerHTML=step===0?productPanel():step===1?nodesPanel():step===2?servicesPanel():
- '<h2>Resumen de la operación</h2><p>Los resultados se actualizan al cambiar la ruta, los servicios o los parámetros técnicos.</p><div class="note">'+esc(effectiveProduct(op))+' · '+fmt(op.quantity)+' kg · '+op.nodes.length+' nodos</div><button id="export">Exportar análisis JSON</button><button data-step="2">Editar servicios</button>';
+ '<h2>Resumen de la operación</h2><p>Los resultados se actualizan al cambiar la ruta, los servicios o los parámetros técnicos.</p><div class="note">'+esc(effectiveProduct(op))+' · '+fmt(op.packageCount,0)+' empaques · '+fmt(op.quantity,3)+' kg · '+op.nodes.length+' nodos</div><button id="export">Exportar análisis JSON</button><button data-step="2">Editar servicios</button>';
  $('prev').disabled=step===0;$('next').hidden=step===3;$('next').textContent=step===2?'Calcular →':'Continuar →';
  document.querySelectorAll('#steps button').forEach(b=>{b.classList.toggle('active',+b.dataset.step===step);b.setAttribute('aria-current',+b.dataset.step===step?'step':'false');});
  $('results').hidden=step!==3;renderChain();renderOptions();renderResult();
@@ -106,7 +124,7 @@ function renderResult(){
  const r=result,metric=(title,value)=>'<div class="metric"><small>'+title+'</small><strong>'+value+'</strong></div>';
  const tbl=(heads,rows)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  $('results').innerHTML='<div class="metrics">'+metric('Costo logístico total',cop(r.total))+metric('Costo por kg aceptado',cop(r.perKg))+metric('Producto aceptado',fmt(r.acceptedKg)+' kg')+metric('Flota ida / regreso',r.totalVehicles+' / '+r.returnedVehicles)+'</div>'+
- '<div class="result-card"><h2>Balance de la operación</h2><p>'+fmt(r.initialKg)+' kg iniciales + '+fmt(r.addedKg)+' kg consolidados − '+fmt(r.lossKg)+' kg de descarte/rechazo = '+fmt(r.acceptedKg)+' kg aceptados.</p><p>Ida: '+fmt(r.outboundKm)+' km · regreso: '+fmt(r.returnKm)+' km · tiempo del lote (sin retorno): '+fmt(r.forwardHours)+' h.</p>'+
+ '<div class="result-card"><h2>Balance de la operación</h2><p>Despacho configurado: '+fmt(r.initialUnits,0)+' empaques × '+fmt(r.kgPerPackage,3)+' kg = '+fmt(r.initialKg,3)+' kg netos. Tara incluida en el peso bruto: '+fmt(r.initialGrossKg,3)+' kg; volumen exterior: '+fmt(r.initialVolumeM3,3)+' m³.</p><p>Primer tramo: '+fmt(r.firstLegUnits,0)+' empaques · '+fmt(r.firstLegGrossKg,3)+' kg brutos · '+fmt(r.firstLegVolumeM3,3)+' m³.</p><p>'+fmt(r.initialKg)+' kg iniciales + '+fmt(r.addedKg)+' kg consolidados − '+fmt(r.lossKg)+' kg de descarte/rechazo = '+fmt(r.acceptedKg)+' kg aceptados.</p><p>Ida: '+fmt(r.outboundKm)+' km · regreso: '+fmt(r.returnKm)+' km · tiempo del lote (sin retorno): '+fmt(r.forwardHours)+' h.</p>'+
  tbl(['Concepto','COP'],[['Servicios, manipulación y tiempo vehicular en nodos',cop(r.nodeCost)],['Transporte ida y retorno',cop(r.transportCost)],['Empaques y recuperación',cop(r.packageCost)],['Total',cop(r.total)]])+'</div>'+
  '<div class="result-card"><h2>Costos por nodo</h2>'+tbl(['Nodo','Recibido kg','Salida kg','Adición kg','Descarte kg','Servicios / manipulación','Costo'],r.nodes.map(n=>[n.name||n.role,fmt(n.receivedKg??n.inputKg),fmt(n.outputKg),fmt(n.addedKg),fmt(n.lossKg+(n.rejectedKg??0)),n.details.map(s=>s.name).join(', ')||'Operaciones básicas',cop(n.cost)]))+
  r.nodes.filter(n=>n.details.length).map(n=>'<details><summary>'+esc(n.name||n.role)+' · detalle de servicios</summary>'+tbl(['Servicio','Entrada kg','Salida kg','Horas','Costo'],n.details.map(s=>[s.name,fmt(s.inputKg),fmt(s.outputKg),fmt(s.hours),cop(s.cost)]))+'</details>').join('')+'</div>'+
@@ -119,7 +137,7 @@ function recalc(){
  renderResult();
 }
 function go(n){
- if(n>0&&(!Number.isFinite(op.quantity)||op.quantity<=0||op.product==='generic'&&!op.customProduct.trim())){step=0;renderPanel();error('Indique producto y cantidad neta positiva.');return;}
+ if(n>0){try{dispatchFromPackages(op);if(op.product==='generic'&&!op.customProduct.trim())throw Error('Indique el producto.');}catch(e){step=0;renderPanel();error(e.message);return;}}
  if(n>1&&!validPoints()){step=1;renderPanel();error('Ubique todos los nodos.');return;}
  if(n===3){try{validateOperation(op);calculateAgro(op,routes,catalog);}catch(e){error(e.message);return;}}
  step=n;error();renderPanel();recalc();if(map)requestAnimationFrame(()=>{map.invalidateSize();fitMap();});
@@ -222,11 +240,11 @@ function normalizeLegs(){
 function applyField(el){
  const key=el.dataset.op;if(!key)return;
  const value=el.type==='checkbox'?el.checked:el.type==='number'?(el.value.trim()===''?null:Number(el.value)):el.value;
- if(el.type==='number'&&key!=='quantity'&&(!Number.isFinite(value)||!el.checkValidity())){error('Revise el valor numérico.');return;}
+ if(el.type==='number'&&!['packageKg','packageCount'].includes(key)&&(!Number.isFinite(value)||!el.checkValidity())){error('Revise el valor numérico.');return;}
  if(key.startsWith('svc:')){const [,id,j,k]=key.split(':');byId(id).services[+j][k]=value;}
  else if(key.startsWith('leg:')){const [,k,f]=key.split(':');const s=legSettings(k);if(value==='')delete s[f];else s[f]=value;}
  else{op[key]=value;if(key==='product')op.rejectPct=value==='mango'?2.3:0;}
- save();recalc();draw();
+ save();recalc();draw();updateDispatchSummary();
  if(['product','mode','packagingId','returnPackaging','ripeness','vehicleId'].includes(key)||key.endsWith(':tollMode')||key.endsWith(':vehicleId'))renderPanel();
 }
 function advancedFields(){
@@ -265,7 +283,7 @@ document.addEventListener('click',e=>{
  else if(d.serviceMove){const a=byId(d.serviceMove).services,i=+d.index,j=i+Number(d.direction);if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();renderPanel();recalc();}}
  else if(b.id==='export'&&result){const url=URL.createObjectURL(new Blob([JSON.stringify({operation:op,routes,result},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='calculadora-agrologistica.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 });
-document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-location]'))return;const n=byId(el.dataset.location);if(!n||el.value===n.name)return;n.name=el.value;n.lat=null;n.lng=null;invalidateAdjacent(n.id);save();renderChain();void refresh();});
+document.addEventListener('input',e=>{const el=e.target;if(['packageKg','packageCount'].includes(el.dataset.op)){op[el.dataset.op]=el.value.trim()===''?null:Number(el.value);save();updateDispatchSummary();return;}if(!el.matches('[data-location]'))return;const n=byId(el.dataset.location);if(!n||el.value===n.name)return;n.name=el.value;n.lat=null;n.lng=null;invalidateAdjacent(n.id);save();renderChain();void refresh();});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-location]')){e.preventDefault();void search(e.target.dataset.location);}});
 $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
 $('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=newOperation(op.parameters);step=0;activeNode='origin';save();renderPanel();void refresh();}};
@@ -274,12 +292,12 @@ $('advanced-open').onclick=()=>{advancedDraft=structuredClone(op.parameters);$('
 $('advanced-close').onclick=()=>$('advanced').close();
 $('advanced-restore').onclick=()=>{advancedDraft=defaults().parameters;advancedFields();};
 $('advanced-apply').onclick=()=>{
- try{validateParameters(advancedDraft);const old=op.parameters.transport;op.parameters=structuredClone(advancedDraft);save();$('advanced').close();
+ try{validateParameters(advancedDraft);const candidate={...op,parameters:advancedDraft};if(op.packageKg!==null&&op.packageCount!==null)dispatchFromPackages(candidate);else if(op.packageKg!==null&&op.packageKg>effectivePackaging(candidate).capacityKg)throw Error('La capacidad del empaque es inferior al peso configurado.');const old=op.parameters.transport;op.parameters=structuredClone(advancedDraft);save();$('advanced').close();
  // No sustituir geometrías viales ni la alternativa elegida por editar tarifas.
  const changed=old.fallbackDistanceMultiplier!==op.parameters.transport.fallbackDistanceMultiplier||old.fallbackSpeedKmh!==op.parameters.transport.fallbackSpeedKmh;
  if(changed){for(const {a,b,key} of routePairs()){const r=routes[key];if(!r)continue;if(r.outbound.source==='estimate'){r.outbound=lineFallback(a,b,op.parameters.transport);choices[key]=[r.outbound];}if(r.returning.source==='estimate')r.returning=lineFallback(b,a,op.parameters.transport);}}
  renderPanel();recalc();draw();status('Parámetros aplicados; se conservó la operación y la selección de ruta.');}
  catch(e){$('advanced-error').textContent=e.message;}
 };
-renderPanel();void ensureMap();void refresh();
+save();renderPanel();void ensureMap();void refresh();
 fetch(new URL('../assets/peajes-region-central.geojson',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=parseTollCatalog(j);draw();recalc();if(step===2)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; puede introducir valores manuales.'));
