@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {newOperation,node,newService,legKey,planOperation,calculateAgro,effectivePackaging,SERVICES} from '../src/agro-engine.js';
+import {newOperation,node,newService,legKey,planOperation,calculateAgro,effectivePackaging,initialLoad,migrateOperation,SERVICES} from '../src/agro-engine.js';
 const point=(n,lat,lng,name)=>Object.assign(n,{lat,lng,name});
 const leg=(km,h)=>({source:'osrm',distanceKm:km,durationMin:h*60,coordinates:[[4,-74],[4.2,-74.1],[4.5,-74.2]]});
 function model(n=2){
- const op=newOperation();op.quantity=5500;op.rejectPct=0;
+ const op=newOperation();op.kgPerPackage=20;op.packageCount=275;op.rejectPct=0;
  point(op.nodes[0],4,-74,'A');point(op.nodes[1],5,-73,'B');
  for(let i=0;i<n-2;i++)op.nodes.splice(-1,0,point(node('mid'+i,'intermedio'),4.2+i*.2,-73.8+i*.2,'M'+i));
  const routes=Object.fromEntries(op.nodes.slice(0,-1).map((a,i)=>[legKey(a,op.nodes[i+1]),{outbound:leg(100,2),returning:leg(110,2.2)}]));
@@ -57,7 +57,7 @@ test('Mango maduro respeta 10 kg, producto genérico usa capacidad propia',()=>{
  op.product='generic';op.customProduct='Papa';assert.equal(effectivePackaging(op).capacityKg,20);
 });
 test('Peajes manuales por dirección y tramo se multiplican por flota',()=>{
- const {op,routes}=model(3);op.quantity=14000;op.legs['origin>mid0']={tollMode:'manual',manualOut:80000,manualBack:60000};
+ const {op,routes}=model(3);op.packageCount=700;op.legs['origin>mid0']={tollMode:'manual',manualOut:80000,manualBack:60000};
  const r=calculateAgro(op,routes);
  assert.equal(r.totalVehicles,3);assert.equal(r.legs[0].outbound.tolls,240000);assert.equal(r.legs[0].returning.tolls,180000);
 });
@@ -87,4 +87,41 @@ test('Pantalla pública usa logo adjunto y módulo general; todos los controles 
  for(const id of [...js.matchAll(/\$\('([a-zA-Z][\w-]+)'\)/g)].map(x=>x[1]))assert.ok(ids.has(id),'Falta '+id);
  const logo=readFileSync(new URL('../assets/logo-rape.webp',import.meta.url));
  assert.equal(logo.toString('ascii',0,4),'RIFF');assert.equal(logo.toString('ascii',8,12),'WEBP');
+});
+
+test('Despacho por unidades: peso neto, tara, peso bruto, volumen y empaques exactos',()=>{
+ const {op,routes}=model();op.kgPerPackage=12;op.packageCount=100;
+ const l=initialLoad(op),r=calculateAgro(op,routes);
+ assert.equal(l.netKg,1200);assert.equal(l.tareKg,190);assert.equal(l.grossKg,1390);
+ close(l.volumeM3,6);assert.equal(r.initialKg,1200);assert.equal(r.legs[0].units,100);
+ assert.equal(r.legs[0].grossKg,1390);close(r.legs[0].volumeM3,6);
+ assert.equal(r.returnedUnits,100);
+});
+test('Misma masa con distintos empaques conserva la ocupación real y puede modificar la flota',()=>{
+ const {op,routes}=model();op.kgPerPackage=20;op.packageCount=250;
+ const a=calculateAgro(op,routes);op.kgPerPackage=10;op.packageCount=500;
+ const b=calculateAgro(op,routes);
+ assert.equal(a.initialKg,b.initialKg);assert.equal(b.legs[0].units,500);
+ assert.equal(b.legs[0].tareKg,950);assert.ok(b.totalVehicles>a.totalVehicles);
+ assert.ok(b.total>a.total);
+});
+test('Validación de unidades enteras, límites por madurez y capacidad editable',()=>{
+ const {op}=model();op.packageCount=1.5;assert.throws(()=>initialLoad(op),/entero/);
+ op.packageCount=10;op.ripeness='maduro';assert.throws(()=>initialLoad(op),/Kg netos/);
+ op.kgPerPackage=10;assert.equal(initialLoad(op).netKg,100);
+ op.product='generic';op.customProduct='Papa';op.parameters.packaging[0].capacityKg=30;
+ op.kgPerPackage=25;assert.equal(initialLoad(op).netKg,250);
+ op.packageCount=null;assert.throws(()=>initialLoad(op),/Cantidad de empaques/);
+});
+test('Migración de operación histórica conserva masa, cajas, nodos y tarifas',()=>{
+ const {op}=model(3);delete op.kgPerPackage;delete op.packageCount;op.quantity=123;
+ const updated=migrateOperation(op);close(initialLoad(updated).netKg,123);
+ assert.equal(updated.packageCount,7);assert.deepEqual(updated.nodes,op.nodes);
+ assert.deepEqual(updated.parameters,op.parameters);assert.ok(!Object.hasOwn(updated,'quantity'));
+});
+test('Merma en tránsito conserva unidades físicas si no hay reacondicionamiento',()=>{
+ const {op,routes}=model(3);op.kgPerPackage=10;op.packageCount=100;
+ op.legs['origin>mid0']={transitLossPct:10};
+ const r=calculateAgro(op,routes);assert.equal(r.legs[1].kg,900);assert.equal(r.legs[1].units,100);
+ assert.equal(r.returnedUnits,100);
 });
