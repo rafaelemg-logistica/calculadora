@@ -13,15 +13,15 @@ function model(n=2){
  return {op,routes};
 }
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,x+' != '+y);
-test('Directo conserva balance y retorna toda la flota',()=>{
+test('Directo conserva balance y dimensiona la flota',()=>{
  const {op,routes}=model(),r=calculateAgro(op,routes);
  assert.equal(r.legs.length,1);assert.equal(r.acceptedKg,5500);
- assert.equal(r.totalVehicles,1);assert.equal(r.returnedVehicles,1);
+ assert.equal(r.totalVehicles,1);
  close(r.total,r.nodeCost+r.transportCost+r.packageCost);
 });
 test('Nodo intermedio modifica tramos y costo real; disposición continua una sola vez',()=>{
  const a=model(),b=model(3),x=calculateAgro(a.op,a.routes),y=calculateAgro(b.op,b.routes);
- assert.equal(y.legs.length,2);assert.equal(y.outboundKm,200);assert.equal(y.returnKm,220);
+ assert.equal(y.legs.length,2);assert.equal(y.outboundKm,200);
  assert.equal(y.totalVehicles,1);assert.equal(y.legs[1].fixed,0);assert.ok(y.total>x.total);
 });
 test('Cambiar alternativa modifica costo de transporte, tiempo y distancia',()=>{
@@ -45,22 +45,22 @@ test('Servicios en origen, intermedio y destino: costos y flujo secuencial',()=>
 test('Consolidar exige flota de mayor capacidad en el modo continuo',()=>{
  const {op,routes}=model(3);op.nodes[1].services=[{...newService('consolidacion'),addedKg:10000}];
  const r=calculateAgro(op,routes);
- assert.equal(r.totalVehicles,3);assert.equal(r.legs[0].count,3);assert.equal(r.legs[1].count,3);assert.equal(r.returnedVehicles,3);
+ assert.equal(r.totalVehicles,3);assert.equal(r.legs[0].count,3);assert.equal(r.legs[1].count,3);
 });
 test('Flotas independientes: disposición por tramo y empaques separados',()=>{
  const {op,routes}=model(3);op.mode='relevo';op.packagingIncluded=false;
  const r=calculateAgro(op,routes);
- assert.equal(r.totalVehicles,2);assert.equal(r.returnedVehicles,2);assert.equal(r.returnedUnits,550);
+ assert.equal(r.totalVehicles,2);
  assert.ok(r.legs.every(x=>x.fixed>0));
 });
 test('Mango maduro respeta 10 kg, producto genérico usa capacidad propia',()=>{
  const {op}=model();op.ripeness='maduro';assert.equal(effectivePackaging(op).capacityKg,10);
  op.product='generic';op.customProduct='Papa';assert.equal(effectivePackaging(op).capacityKg,20);
 });
-test('Peajes manuales por dirección y tramo se multiplican por flota',()=>{
+test('Peajes manuales por tramo se multiplican por flota',()=>{
  const {op,routes}=model(3);op.packageCount=700;op.legs['origin>mid0']={tollMode:'manual',manualOut:80000,manualBack:60000};
  const r=calculateAgro(op,routes);
- assert.equal(r.totalVehicles,3);assert.equal(r.legs[0].outbound.tolls,240000);assert.equal(r.legs[0].returning.tolls,180000);
+ assert.equal(r.totalVehicles,3);assert.equal(r.legs[0].outbound.tolls,240000);
 });
 test('Parámetros cambian costos sin modificar nodos o rutas',()=>{
  const {op,routes}=model(3),before=structuredClone(op.nodes),routeSnapshot=structuredClone(routes),a=calculateAgro(op,routes);
@@ -95,7 +95,6 @@ test('Despacho por unidades conserva el número real de empaques y calcula tara 
  const d=dispatchFromPackages(op),r=calculateAgro(op,routes);
  close(d.netKg,3437.5);assert.equal(r.initialUnits,275);assert.equal(r.legs[0].units,275);
  close(r.initialGrossKg,3437.5+275*1.9);close(r.initialVolumeM3,275*.6*.4*.25);
- assert.equal(r.returnedUnits,275);
 });
 test('Peso unitario y número de unidades son entradas obligatorias y válidas',()=>{
  const {op,routes}=model();op.packageKg=21;assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
@@ -111,7 +110,7 @@ test('Migración de operaciones antiguas conserva masa y número de empaques est
 test('Capacidad por peso y volumen usa unidades físicas aunque estén parcialmente llenas',()=>{
  const {op,routes}=model();op.product='generic';op.customProduct='Papa';op.packageKg=5;op.packageCount=600;
  const r=calculateAgro(op,routes);assert.equal(r.legs[0].units,600);assert.ok(r.totalVehicles>1);
- assert.equal(r.returnedUnits,600);close(r.initialKg,3000);
+ close(r.initialKg,3000);
 });
 test('Editar capacidad de catálogo no cambia el peso efectivo declarado',()=>{
  const {op,routes}=model();op.packageKg=12;op.packageCount=100;
@@ -160,37 +159,24 @@ test('Peajes nacionales por sentido se multiplican por flota y cambios de catego
  op.legs['origin>destination']={tollOut:{v5:{enabled:true,rateCOP:22000,vehicleKey:'C2:IV'}}};
  const a=calculateAgro(op,routes,[station]);
  assert.equal(a.legs[0].outbound.tolls,22000*a.legs[0].count);
- assert.equal(a.legs[0].returning.tolls,20000*a.legs[0].count);
  op.parameters.vehicles.find(v=>v.id==='C2').tollCategory='V';
  const b=calculateAgro(op,routes,[station]);assert.equal(b.legs[0].outbound.tolls,30000*b.legs[0].count);
 });
 
-test('Regreso independiente: distancia, combustible, peajes, manejo de empaques y costo concilian',()=>{
- const {op,routes}=model(3);op.returnShare=50;
- op.legs['origin>mid0']={tollMode:'manual',manualOut:1000,manualBack:2000};
- const r=calculateAgro(op,routes),p=op.parameters;
- assert.equal(r.returnedUnits,137);assert.equal(r.returnLegs[0].from,'destination');assert.equal(r.returnLegs[1].to,'origin');
- close(r.returnDriveHours,4.4);close(r.returnHandlingHours,1);
- close(r.returnCost,r.returnTravelCost+r.returnHandlingCost+r.returnWashingCost);
- close(r.returnWashingCost,137*p.packaging[0].washingCOP);
- close(r.returnHandlingCost,137*1.9*(p.nodeCosts.returnLoadingPerKg+p.nodeCosts.returnUnloadingPerKg)+p.transport.vehicleTimeCOPPerH);
- assert.equal(r.legs[0].returnLoading,0);assert.equal(r.legs[1].returnUnloading,0);
- assert.equal(r.legs[0].returning.tolls,2000);
- for(const l of r.legs)close(legCostRows(l).reduce((x,y)=>x+y.cost,0),l.cost);
- const empty=structuredClone(op);empty.returnPackaging=false;const q=calculateAgro(empty,routes);
- assert.equal(q.returnedUnits,0);assert.equal(q.returnHandlingCost,0);assert.equal(q.returnWashingCost,0);
- assert.equal(q.returnedVehicles,r.returnedVehicles);assert.ok(q.returnTravelCost>0);assert.ok(q.returnCost<r.returnCost);
+test('Envío solo hasta destino: ignora rutas, peajes y recuperación de regreso anteriores',()=>{
+ const {op,routes}=model(3);op.returnShare=100;op.returnPackaging=true;
+ op.legs['origin>mid0']={tollMode:'manual',manualOut:1000,manualBack:999999};
+ const original=calculateAgro(op,routes);
+ for(const route of Object.values(routes))delete route.returning;
+ op.returnShare=0;op.returnPackaging=false;op.legs['origin>mid0'].manualBack=0;
+ const r=calculateAgro(op,routes);close(r.total,original.total);
+ assert.equal(r.legs[0].outbound.tolls,1000);assert.equal(r.packageCost,0);
+ for(const l of r.legs){assert.equal(l.returning,undefined);close(l.cost,l.outbound.total+l.fixed+l.coldPrep);close(legCostRows(l).reduce((x,y)=>x+y.cost,0),l.cost);}
+ assert.equal(r.returnKm,undefined);assert.equal(r.returnCost,undefined);
 });
-test('Regreso por relevo manipula empaques en cada base y no atribuye refrigeración de ida',()=>{
- const {op,routes}=model(3);op.mode='relevo';op.preservation='refrigerado';
+test('Se mantiene adquisición o uso de empaques sin lavado por recuperación',()=>{
+ const {op,routes}=model();op.packagingIncluded=false;
+ const p=op.parameters.packaging.find(x=>x.id===op.packagingId);
  const r=calculateAgro(op,routes);
- assert.equal(r.returnedUnits,550);assert.equal(r.returnHandlingHours,2);
- assert.ok(r.legs.every(l=>l.returnLoading>0&&l.returnUnloading>0&&l.returning.cold===0));
-});
-test('Cambio de ruta de regreso afecta solo el regreso y no el despacho',()=>{
- const {op,routes}=model();const a=calculateAgro(op,routes);
- routes['origin>destination'].returning=leg(165,3.3);
- const b=calculateAgro(op,routes);
- close(a.legs[0].outbound.total,b.legs[0].outbound.total);close(b.returnKm,165);close(b.returnDriveHours,3.3);
- assert.ok(b.returnCost>a.returnCost);assert.ok(b.total>a.total);assert.equal(a.acceptedKg,b.acceptedKg);
+ close(r.packageCost,275*(p.purchaseCOP/p.cycles+p.purchaseCOP*p.replacementPct/100));
 });

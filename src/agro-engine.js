@@ -32,7 +32,7 @@ export const legKey=(a,b)=>a.id+'>'+b.id;
 export const node=(id,role)=>({id,role,name:'',lat:null,lng:null,services:[]});
 export function newOperation(parameters=legacyDefaults().parameters){
  return {product:'mango',customProduct:'',quantity:null,packageKg:null,packageCount:null,ripeness:'verde',packagingId:'canastilla',
- packagingIncluded:true,returnPackaging:true,returnShare:100,mode:'continuo',vehicleId:'C2',
+ packagingIncluded:true,mode:'continuo',vehicleId:'C2',
  preservation:'ambiente',rejectPct:2.3,nodes:[node('origin','origen'),node('destination','destino')],
  legs:{},parameters:structuredClone(parameters)};
 }
@@ -81,7 +81,7 @@ export function validateOperation(op){
  if(op.nodes.some((n,i)=>i>0&&n.lat===op.nodes[i-1].lat&&n.lng===op.nodes[i-1].lng))throw Error('Dos nodos consecutivos tienen la misma ubicación.');
  if(!['mango','generic'].includes(op.product)||op.product==='generic'&&!op.customProduct.trim())throw Error('Indique el producto.');
  if(!['continuo','relevo'].includes(op.mode))throw Error('Modo de transporte inválido.');
- pct(op.rejectPct,'Rechazo final');pct(op.returnShare,'Recuperación de empaques');
+ pct(op.rejectPct,'Rechazo final');
  return true;
 }
 function nodeFlow(n,input){
@@ -123,11 +123,11 @@ export function planOperation(op){
  return {nodes,legs,fleet,box,dispatch,acceptedKg:kg};
 }
 function validRoute(r){if(!r||!Number.isFinite(r.distanceKm)||r.distanceKm<0||!Number.isFinite(r.durationMin)||r.durationMin<0)throw Error('Recorrido sin distancia válida.');return r;}
-function toll(route,leg,catalog,direction){
+function toll(route,leg,catalog){
  const settings=leg.settings,mode=settings.tollMode??'auto';
- if(mode==='manual')return {perTrip:num(settings[direction==='ida'?'manualOut':'manualBack']??0,'Peaje manual'),entries:[],missing:[]};
+ if(mode==='manual')return {perTrip:num(settings.manualOut??0,'Peaje manual'),entries:[],missing:[]};
  const matches=matchTollsToRoute(route,catalog,leg.vehicle.tollCategory);
- return tollSelection(matches,settings[direction==='ida'?'tollOut':'tollBack']??{},tollVehicleKey(leg.vehicle));
+ return tollSelection(matches,settings.tollOut??{},tollVehicleKey(leg.vehicle));
 }
 function costTravel(route,leg,count,gross,parameters,tolls,cold){
  const t=parameters.transport,v=leg.vehicle,km=route.distanceKm,h=route.durationMin/60;
@@ -144,53 +144,33 @@ function costTravel(route,leg,count,gross,parameters,tolls,cold){
 export function calculateAgro(op,routes,catalog=[]){
  const plan=planOperation(op),p=op.parameters,t=p.transport,box=plan.box;
  const results=[],warnings=[];let totalVehicles=0;
- const rc={returnLoadingPerKg:25,returnUnloadingPerKg:20,returnLoadingHours:.5,returnUnloadingHours:.5,...p.nodeCosts};
- // Retorno continuo por los mismos nodos en orden inverso; cada relevo retorna a su base.
- // La flota continua se dimensiona por el tramo más exigente y paga disposición una sola vez.
- const finalUnits=plan.legs.at(-1).units;
- const returnedFinal=op.returnPackaging&&box.returnable?Math.floor(finalUnits*op.returnShare/100):0;
+ // Flota continua dimensionada por el tramo más exigente.
  for(const [i,leg] of plan.legs.entries()){
-  const out=validRoute(routes[leg.key]?.outbound),back=validRoute(routes[leg.key]?.returning);
+  const out=validRoute(routes[leg.key]?.outbound);
   const count=plan.fleet??leg.required;
   totalVehicles+=op.mode==='relevo'?count:i===0?count:0;
-  const returnedUnits=op.mode==='continuo'?returnedFinal:(op.returnPackaging&&box.returnable?Math.floor(leg.units*op.returnShare/100):0);
-  // Conservador: usa geometría de cajas llenas para el retorno; no asume anidamiento.
-  const maxEmpty=Math.min(Math.floor(leg.vehicle.payloadKg/Math.max(box.tareKg,.000001)),
-   vehicleCapacity({...box,capacityKg:.000001},leg.vehicle).unitsPerVehicle);
-  if(returnedUnits>maxEmpty*count)throw Error('Los empaques retornados superan la capacidad de regreso.');
-  const ot=toll(out,leg,catalog,'ida'),bt=toll(back,leg,catalog,'regreso');
+  const ot=toll(out,leg,catalog);
   const outbound=costTravel(out,leg,count,leg.kg+leg.units*box.tareKg,p,ot,leg.preservation==='refrigerado');
-  const returnGrossKg=returnedUnits*box.tareKg;
-  const returnLoadedVehicles=returnedUnits?Math.ceil(returnedUnits/maxEmpty):0;
-  const returning=costTravel(back,leg,count,returnGrossKg,p,bt,false);
-  const returnLoad=returnedUnits>0&&(op.mode==='relevo'||i===plan.legs.length-1);
-  const returnUnload=returnedUnits>0&&(op.mode==='relevo'||i===0);
-  const returnLoading=returnLoad?returnGrossKg*rc.returnLoadingPerKg:0;
-  const returnUnloading=returnUnload?returnGrossKg*rc.returnUnloadingPerKg:0;
-  const returnHandlingHours=(returnLoad?rc.returnLoadingHours:0)+(returnUnload?rc.returnUnloadingHours:0);
-  const returnHandlingTime=returnHandlingHours*returnLoadedVehicles*t.vehicleTimeCOPPerH*leg.vehicle.costFactor;
-  const returnHandlingCost=returnLoading+returnUnloading+returnHandlingTime;
-  const returnCost=returning.total+returnHandlingCost;
   const fixed=(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
   const coldPrep=(leg.preservation==='refrigerado'&&(op.mode==='relevo'||i===0||plan.legs[i-1].preservation!=='refrigerado'))?count*t.refrigeratedPreCoolH*(leg.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+leg.vehicle.coldEquipmentCOPH):0;
-  if(out.source!=='osrm'||back.source!=='osrm')warnings.push('Tramo '+(i+1)+': distancia aproximada en al menos un sentido.');
+  if(out.source!=='osrm')warnings.push('Tramo '+(i+1)+': distancia aproximada.');
   if((leg.settings.tollMode??'auto')==='auto'){
-   if(!ot.entries.length||!bt.entries.length||ot.missing.length||bt.missing.length)warnings.push('Tramo '+(i+1)+': compruebe peajes; el catálogo no confirma todos los cobros.');
-   for(const [direction,selection] of [['ida',ot],['regreso',bt]]){
+   if(!ot.entries.length||ot.missing.length)warnings.push('Tramo '+(i+1)+': compruebe peajes; el catálogo no confirma todos los cobros.');
+   for(const [direction,selection] of [['ida',ot]]){
     if(selection.review?.length)warnings.push('Tramo '+(i+1)+' ('+direction+'): revisar peajes '+selection.review.join(', ')+'. Los no incluidos no se cobran.');
     for(const g of selection.groups??[])warnings.push('Tramo '+(i+1)+' ('+direction+'): cobro conjunto '+g.names.join(' / ')+'. Revise condiciones; no se aplica descuento automático.');
     for(const x of selection.entries)if(x.restriction)warnings.push(x.name+': '+x.restriction+'. La ruta no ha sido validada para camiones.');
    }
   }
-  results.push({...leg,out,back,count,returnedUnits,returnGrossKg,returnLoadedVehicles,returnLoading,returnUnloading,returnHandlingHours,returnHandlingTime,returnHandlingCost,returnCost,outbound,returning,fixed,coldPrep,ot,bt,
-   cost:outbound.total+returnCost+fixed+coldPrep});
+  results.push({...leg,out,count,outbound,fixed,coldPrep,ot,
+   cost:outbound.total+fixed+coldPrep});
  }
  // Adjacent legs can match the same toll near a waypoint; flag it instead of silently deducing a free pass.
- for(const side of ['ot','bt']){
+ for(const side of ['ot']){
   const seen=new Map(),groups=new Map();
   for(const l of results){
    for(const x of l[side].entries??[]){
-    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos ('+(side==='ot'?'ida':'regreso')+'); revisa si corresponde a un solo paso.');seen.set(x.id,l.key);}
+    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos ('+'ida'+'); revisa si corresponde a un solo paso.');seen.set(x.id,l.key);}
     if(x.chargeGroup){const previous=groups.get(x.chargeGroup);if(previous&&previous.key!==l.key&&previous.id!==x.id)warnings.push('Grupo de cobro '+x.chargeGroup+' en varios tramos: verifica condiciones del segundo paso.');groups.set(x.chargeGroup,{key:l.key,id:x.id});}
    }
   }
@@ -215,23 +195,15 @@ export function calculateAgro(op,routes,catalog=[]){
  // Compra por uso del máximo de empaques simultáneos; no cobrar otra vez en cada tramo.
  const maxUnits=op.mode==='relevo'?sum(plan.legs.map(l=>l.units)):Math.max(...plan.legs.map(l=>l.units));
  const purchase=op.packagingIncluded?0:maxUnits*(box.returnable?box.purchaseCOP/box.cycles:box.purchaseCOP);
- const washed=op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits));
- const packageCost=purchase+washed*box.washingCOP+(op.packagingIncluded||!box.returnable?0:maxUnits*box.purchaseCOP*box.replacementPct/100);
- const returnTravelCost=sum(results.map(l=>l.returning.total)),returnHandlingCost=sum(results.map(l=>l.returnHandlingCost)),returnWashingCost=washed*box.washingCOP;
- const returnCost=returnTravelCost+returnHandlingCost+returnWashingCost;
- const returnDriveHours=sum(results.map(l=>l.back.durationMin/60)),returnHandlingHours=sum(results.map(l=>l.returnHandlingHours));
- const returnTolls=sum(results.map(l=>l.returning.tolls));
- const returnPending=results.filter(l=>(l.settings.tollMode??'auto')==='auto'&&(l.back.source!=='osrm'||!l.bt.entries.length||l.bt.missing.length||l.bt.review?.length)).length;
+ const packageCost=purchase+(op.packagingIncluded||!box.returnable?0:maxUnits*box.purchaseCOP*box.replacementPct/100);
  const nodeCost=sum(rows.map(n=>n.cost)),transportCost=sum(results.map(l=>l.cost)),total=nodeCost+transportCost+packageCost;
  const transitLossKg=sum(results.map(l=>l.transitLoss));
  const addedKg=sum(rows.map(n=>n.addedKg)),lossKg=sum(rows.map(n=>n.lossKg+(n.rejectedKg??0)))+transitLossKg;
  const forwardHours=sum(results.map(l=>l.out.durationMin/60))+sum(rows.map(n=>n.hours+n.handlingHours))+results.length*p.nodeCosts.waitingHours;
- warnings.push('El regreso supone vehículos sin carga comercial, sin refrigeración, con los empaques vacíos recuperados. Cargue y descargue de empaques usan tarifas y tiempos editables; no se supone anidamiento ni ingreso por carga de retorno.');
- if(op.mode==='relevo')warnings.push('En relevo cada tramo utiliza su propio conjunto de empaques; se contabiliza su adquisición o uso y retorno a la base del tramo.');
- if(op.mode==='continuo'&&maxUnits>finalUnits)warnings.push('La carga pierde unidades de empaque en el recorrido; el retorno considera las unidades del último tramo. Los empaques liberados antes del destino no se recuperan automáticamente.');
+ if(op.mode==='relevo')warnings.push('Cada tramo utiliza su propio conjunto de empaques; se contabiliza su adquisición o costo por uso.');
  if(results.some(l=>l.transitLoss>0)&&op.rejectPct>0)warnings.push('La merma física declarada por tramo y el rechazo final deben corresponder a fenómenos distintos para evitar duplicidades.');
  return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
-  nodes:rows,legs:results,totalVehicles,returnedVehicles:totalVehicles,returnedUnits:op.mode==='continuo'?returnedFinal:sum(results.map(l=>l.returnedUnits)),packageCost,nodeCost,transportCost,total,
-  perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,returnTravelCost,returnHandlingCost,returnWashingCost,returnCost,returnDriveHours,returnHandlingHours,returnHours:returnDriveHours+returnHandlingHours,returnTolls,returnPending,returnVehicleKm:sum(results.map(l=>l.back.distanceKm*l.count)),returnLegs:(op.mode==='continuo'?[...results].reverse():results).map(l=>({key:l.key,from:l.to,to:l.from})),
-  outboundKm:sum(results.map(l=>l.out.distanceKm)),returnKm:sum(results.map(l=>l.back.distanceKm)),warnings:[...new Set(warnings)]};
+  nodes:rows,legs:results,totalVehicles,packageCost,nodeCost,transportCost,total,
+  perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,
+  outboundKm:sum(results.map(l=>l.out.distanceKm)),warnings:[...new Set(warnings)]};
 }
