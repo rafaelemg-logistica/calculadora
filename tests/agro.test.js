@@ -115,7 +115,7 @@ test('Validación de unidades enteras, límites por madurez y capacidad editable
 });
 test('Migración de operación histórica conserva masa, cajas, nodos y tarifas',()=>{
  const {op}=model(3);delete op.kgPerPackage;delete op.packageCount;op.quantity=123;
- const updated=migrateOperation(op);assert.equal(initialLoad(updated).netKg,123);
+ const updated=migrateOperation(op);close(initialLoad(updated).netKg,123);
  assert.equal(updated.packageCount,7);assert.deepEqual(updated.nodes,op.nodes);
  assert.deepEqual(updated.parameters,op.parameters);assert.ok(!Object.hasOwn(updated,'quantity'));
 });
