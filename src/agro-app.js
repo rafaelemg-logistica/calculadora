@@ -349,7 +349,7 @@ document.addEventListener('input',e=>{const el=e.target;if(['packageKg','package
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-location]')){e.preventDefault();void search(e.target.dataset.location);}});
 $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
 $('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=newOperation(op.parameters);step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
-$('retry-map').onclick=()=>{if(map){baseTiles(false);fitMap();}else void ensureMap();};
+$('retry-map').onclick=()=>{if(map){baseTiles(false);fitMap();}else void ensureMap();void refresh();};
 $('advanced-open').onclick=()=>{advancedDraft=structuredClone(op.parameters);$('advanced-error').textContent='';advancedFields();$('advanced').showModal();};
 $('advanced-close').onclick=()=>$('advanced').close();
 $('advanced-restore').onclick=()=>{advancedDraft=defaults().parameters;advancedFields();};
