@@ -118,3 +118,16 @@ test('Editar capacidad de catálogo no cambia el peso efectivo declarado',()=>{
  const after=calculateAgro(op,routes);close(before.initialKg,after.initialKg);assert.equal(after.initialUnits,100);
  op.parameters.packaging[0].capacityKg=11;assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
 });
+
+test('Servicios y transporte son pasos separados y no hay exportación JSON pública',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const js=readFileSync(new URL('../src/agro-app.js',import.meta.url),'utf8');
+ assert.match(html,/data-step="2">3\. Servicios/);assert.match(html,/data-step="3">4\. Transporte/);
+ assert.match(html,/data-step="4">5\. Resultado/);
+ const services=js.slice(js.indexOf('function servicesPanel()'),js.indexOf('function transportPanel()'));
+ const transport=js.slice(js.indexOf('function transportPanel()'),js.indexOf('function tollEditor('));
+ assert.match(services,/data-edit-node/);assert.doesNotMatch(services,/Organización del transporte|tollMode/);
+ assert.match(transport,/data-edit-leg/);assert.doesNotMatch(transport,/service-picker/);
+ assert.doesNotMatch(js,/Exportar análisis JSON|calculadora-agrologistica\.json/);
+ assert.doesNotMatch(html,/Conecta lugares, define los servicios/);
+});
