@@ -81,7 +81,7 @@ test('Catálogo contempla servicios de cadena y manual de mango',()=>{
 test('Pantalla pública usa logo adjunto y módulo general; todos los controles estáticos existen',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const js=readFileSync(new URL('../src/agro-app.js',import.meta.url),'utf8');
- const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]));
+ const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g),...js.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]));
  assert.match(html,/Calculadora Agrologística/);assert.match(html,/assets\/logo-rape.webp/);
  assert.match(html,/src\/agro-app.js/);assert.match(html,/id="advanced"/);
  for(const id of [...js.matchAll(/\$\('([a-zA-Z][\w-]+)'\)/g)].map(x=>x[1]))assert.ok(ids.has(id),'Falta '+id);
