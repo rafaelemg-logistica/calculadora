@@ -133,6 +133,7 @@ function fleetSummary(){
  (l.fleet??[]).map(g=>esc(g.count+' × '+g.name)+' · '+fmt(g.count*g.capacity,0)+' empaques de capacidad').join('<br>')+'</div>').join('')+
  '<small>'+(result.incomplete?'Presupuesto condicionado/incompleto; no se presume que falten cero pesos.':'Menor costo entre las configuraciones evaluadas.')+'</small>';
 }
+const tbl=(heads,rows)=>'<div class="table-scroll"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function autoTollSummary(key){
  const l=result?.legs.find(x=>x.key===key);if(!l)return '<small>Aún no hay recomendación calculable.</small>';
  return '<small>Las tarifas se aplican por configuración. Para ajustar una tarifa individual, cambia a vehículo personalizado.</small>'+
@@ -210,7 +211,6 @@ function renderResult(){
   breakdown.innerHTML='';return;
  }
  const r=result,metric=(title,value,primary=false)=>'<div class="metric'+(primary?' metric-total':'')+'"><small>'+esc(title)+'</small><strong>'+esc(value)+'</strong></div>';
- const tbl=(heads,rows)=>'<div class="table-scroll"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  const costTable=(heads,rows,total,totalLabel)=>{
   const data=roundedCostRows(rows,total);
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
@@ -373,7 +373,7 @@ function applyField(el){
  if(el.type==='number'&&!['packageKg','packageCount'].includes(key)&&(!Number.isFinite(value)||!el.checkValidity())){error('Revisa el valor ingresado.');return;}
  if(key.startsWith('svc:')){const [,id,j,k]=key.split(':');byId(id).services[+j][k]=k==='holdVehicle'?value==='true':value;if(k==='costMode')renderPanel();}
  else if(key.startsWith('leg:')){const [,k,f]=key.split(':');const s=legSettings(k);if(value==='')delete s[f];else s[f]=value;}
- else{op[key]=key==='reusePackaging'?value==='true':value;
+ else{if(key==='fleetMode'&&value==='manual'&&op.fleetMode!=='manual'&&result?.legs?.length){const preferred=l=>[...(l.fleet??[])].sort((a,b)=>b.count*b.capacity-a.count*a.capacity)[0]?.id;op.vehicleId=preferred(result.legs[0])??op.vehicleId;if(op.mode==='relevo')for(const l of result.legs)legSettings(l.key).vehicleId=preferred(l)??op.vehicleId;}op[key]=key==='reusePackaging'?value==='true':value;
   if(key==='product'){op.rejectPct=catalogProduct(value)?.rejectPct??0;suggestPackaging(op,{resetState:true});}
   else if(key==='ripeness')suggestPackaging(op);
   else if(key==='packagingId')suggestPackaging(op,{chooseId:value});
