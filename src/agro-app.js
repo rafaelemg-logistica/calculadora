@@ -13,7 +13,30 @@ const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
 let op=migrateOperational(newOperation()),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){const migrated=migrateOperational(migrateDispatch(saved));validateParameters(migrated.parameters);op=migrated;delete op.returnPackaging;delete op.returnShare;for(const leg of Object.values(op.legs??{})){delete leg.returnRouteIndex;delete leg.manualBack;if(op.cycleMode!=='dedicado')delete leg.tollBack;}if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs??{})){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}}}catch{}
+// Una operación de otra versión nunca debe impedir que la interfaz arranque.
+let restoreNotice='';
+try{
+ const raw=localStorage.getItem(KEY);
+ if(raw){
+  try{
+   const saved=JSON.parse(raw);
+   if(!saved||!Array.isArray(saved.nodes)||saved.nodes.length<2||!saved.parameters)throw Error('Formato de operación no válido');
+   const defaults=newOperation();
+   const migrated=migrateOperational({...defaults,...migrateDispatch({...saved}),legs:saved.legs??{}});
+   validateParameters(migrated.parameters);
+   if(!migrated.parameters.packaging.some(p=>p.id===migrated.packagingId)||!PRODUCTS.some(p=>p.id===migrated.product)||!migrated.nodes.every(n=>n&&typeof n.id==='string'&&Array.isArray(n.services)&&n.services.every(s=>s&&serviceById(s.id))))throw Error('Operación guardada incompatible');
+   op=migrated;
+   delete op.returnPackaging;delete op.returnShare;
+   for(const leg of Object.values(op.legs)){delete leg.returnRouteIndex;delete leg.manualBack;if(op.cycleMode!=='dedicado')delete leg.tollBack;}
+   if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs)){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}
+  }catch(e){
+   try{localStorage.setItem(KEY+'-respaldo-'+Date.now(),raw);}catch{}
+   op=migrateOperational(newOperation());
+   restoreNotice='La operación guardada no era compatible. Se abrió una operación nueva y se intentó conservar una copia local de la anterior.';
+  }
+ }
+}catch{}
+
 const save=()=>{op.tollCatalogVersion=TOLL_CATALOG_VERSION;try{op.quantity=dispatchFromPackages(op).netKg;}catch{op.quantity=null;}try{localStorage.setItem(KEY,JSON.stringify(op));}catch{}};
 const color=n=>n.role==='origen'?'origin':n.role==='destino'?'dest':'mid';
 const hex=n=>n.role==='origen'?'#0d8944':n.role==='destino'?'#86399b':'#09a4de';
@@ -387,5 +410,5 @@ $('advanced-apply').onclick=()=>{
  renderPanel();recalc();draw();status('Cambios aplicados. Se conservaron tu envío y la ruta.');}
  catch(e){$('advanced-error').textContent=e.message;}
 };
-save();renderPanel();void ensureMap();void refresh();
+save();renderPanel();if(restoreNotice)error(restoreNotice);void ensureMap();void refresh();
 fetch(new URL('../assets/peajes-colombia-2026-v8.geojson?v=12',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=compileProfileMatrix(parseTollCatalog(completeV8(j)));draw();recalc();if(step===3)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; el subtotal se marcará incompleto.'));

@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
-const server=spawn('python3',['-m','http.server','5173','--bind','127.0.0.1'],{stdio:'ignore'});
+const siteDir=process.env.AGRO_SITE_DIR??'.',sitePrefix=process.env.AGRO_SITE_PREFIX??'/';
+const baseURL='http://127.0.0.1:5173'+sitePrefix;
+const server=spawn('python3',['-m','http.server','5173','--bind','127.0.0.1','--directory',siteDir],{stdio:'ignore'});
 let browser;
 try{
  for(let i=0;i<50;i++){
-  try{if((await fetch('http://127.0.0.1:5173/')).ok)break;}catch{}
+  try{if((await fetch(baseURL)).ok)break;}catch{}
   await new Promise(r=>setTimeout(r,100));
  }
  browser=await chromium.launch({headless:true});
@@ -72,7 +74,9 @@ try{
   const make=(factor,bend)=>({distance:d*factor,duration:d*factor/14,geometry:{coordinates:[a,guayabal,[(a[0]+b[0])/2+bend,(a[1]+b[1])/2],b]}});
   return json(route,{code:'Ok',routes:[make(1.15,.02),make(1.45,.12)]});
  });
- await page.goto('http://127.0.0.1:5173/');
+ // Simulate a stale cache / blocked former module URLs. Main V4 must use the isolated release.
+ if(sitePrefix!=='/')await page.route('**'+sitePrefix+'src/*.js*',route=>route.abort());
+ await page.goto(baseURL);
  await page.locator('#map.leaflet-container').waitFor();
  assert.equal(await page.title(),'Calculadora Agrologística · RAP-E Región Central');
  await page.waitForFunction(()=>document.querySelector('header img').naturalWidth>0);
@@ -212,6 +216,18 @@ try{
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
  assert.equal(overflow,false,'Desbordamiento horizontal en celular');
  assert.deepEqual(errors,[]);
+ // A corrupt saved operation must not leave the application blank or block selectors.
+ const recovery=await browser.newPage();
+ await recovery.addInitScript(()=>localStorage.setItem('calculadora-agrologistica-v1','{invalid JSON'));
+ await recovery.route('https://**',route=>route.abort());
+ if(sitePrefix!=='/')await recovery.route('**'+sitePrefix+'src/*.js*',route=>route.abort());
+ await recovery.goto(baseURL,{waitUntil:'domcontentloaded'});
+ await recovery.locator('[data-op="product"]').selectOption('mora');
+ await recovery.locator('[data-op="packageKg"]').fill('10');
+ await recovery.locator('[data-op="packageCount"]').fill('10');
+ assert.equal(await recovery.locator('[data-op="product"]').inputValue(),'mora');
+ assert.ok(await recovery.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('calculadora-agrologistica-v1-respaldo-'))));
+ await recovery.close();
  console.log('Chromium: logo, nodos, reordenamiento, servicios, alternativas, costos, parámetros y vista móvil aprobados.');
 }finally{
  if(browser)await browser.close();

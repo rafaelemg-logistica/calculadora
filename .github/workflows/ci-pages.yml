@@ -25,7 +25,12 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1 leaflet@1.9.4
           npx playwright install --with-deps chromium
-      - name: Auditar operación completa en Chromium
+      - name: Generar sitio con módulos aislados por versión
+        run: python3 scripts/build-pages.py
+      - name: Auditar sitio exacto de publicación en Chromium
+        env:
+          AGRO_SITE_DIR: dist
+          AGRO_SITE_PREFIX: /calculadora/
         run: node tests/browser-smoke.mjs
   package:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -36,12 +41,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Generar sitio con módulos aislados por versión
+        run: python3 scripts/build-pages.py
       - name: Identificar paquete de esta ejecución
         id: artifact
         run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist/calculadora
           name: ${{ steps.artifact.outputs.name }}
           retention-days: 7
   publish:
