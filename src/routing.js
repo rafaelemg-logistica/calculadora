@@ -4,6 +4,8 @@
  * como itinerario vial ni se infieren peajes de esa línea.
  */
 const cache=new Map();
+let secondarySlot=0;
+async function secondaryThrottle(){const wait=Math.max(0,secondarySlot-Date.now());secondarySlot=Date.now()+wait+1200;if(wait)await new Promise(resolve=>setTimeout(resolve,wait));}
 const rad=x=>x*Math.PI/180;
 export function hasPoint(p){
  return Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)
@@ -38,21 +40,21 @@ export async function fetchRoadAlternatives(a,b,config){
  if(!hasPoint(a)||!hasPoint(b))return [];
  const key=[a.lat,a.lng,b.lat,b.lng].map(x=>x.toFixed(5)).join('|');
  if(cache.has(key))return cache.get(key).map(r=>({...r}));
- const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),9500);
- try{
-  const coords=a.lng+','+a.lat+';'+b.lng+','+b.lat;
-  const url='https://router.project-osrm.org/route/v1/driving/'+coords+
-   '?overview=full&geometries=geojson&steps=false&alternatives=true&annotations=nodes';
-  const response=await fetch(url,{signal:controller.signal});
-  if(!response.ok)throw Error('Servicio de rutas: '+response.status);
-  const legs=normalizeOsrmRoutes(await response.json());
-  if(!legs.length)throw Error('El servicio de rutas no devolvió trayectos.');
-  cache.set(key,legs);
-  return legs.map(r=>({...r}));
- }catch{
-  return [lineFallback(a,b,config)];
- }finally{clearTimeout(timeout);}
+ const coords=a.lng+','+a.lat+';'+b.lng+','+b.lat;
+ const query='?overview=full&geometries=geojson&steps=false&alternatives=true&annotations=nodes';
+ const providers=[['OSRM','https://router.project-osrm.org/route/v1/driving/'],['FOSSGIS / OSRM','https://routing.openstreetmap.de/routed-car/route/v1/driving/']];
+ for(const [provider,base] of providers){
+  if(provider!=='OSRM')await secondaryThrottle();
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9500);
+  try{
+   const response=await fetch(base+coords+query,{signal:controller.signal});
+   if(!response.ok)throw Error('Servicio de rutas: '+response.status);
+   const legs=normalizeOsrmRoutes(await response.json()).map(l=>({...l,provider}));
+   if(!legs.length)throw Error('El servicio de rutas no devolvió trayectos.');
+   cache.set(key,legs);return legs.map(l=>({...l}));
+  }catch{}finally{clearTimeout(timeout);}
+ }
+ return [lineFallback(a,b,config)];
 }
 export async function fetchRoadLeg(a,b,config){
  const alternatives=await fetchRoadAlternatives(a,b,config);
