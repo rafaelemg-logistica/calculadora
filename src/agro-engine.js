@@ -131,7 +131,7 @@ export function planOperation(op,skipVehicle=false){
   const row=nodeFlow(n,kg,op.parameters);nodes.push(row);kg=row.outputKg;
   const key=legKey(n,op.nodes[i+1]),settings=op.legs[key]??{};
   const vehicleId=op.mode==='continuo'?op.vehicleId:settings.vehicleId??op.vehicleId;
-  const vehicle=op.parameters.vehicles.find(v=>v.id===vehicleId);
+  const vehicle=op.parameters.vehicles.find(v=>v.id===vehicleId)??(skipVehicle&&op.fleetMode!=='manual'?op.parameters.vehicles[0]:null);
   if(!vehicle)throw Error('Vehículo inválido');
   const preservation=settings.preservation??op.preservation;
   if(!['ambiente','refrigerado'].includes(preservation))throw Error('Conservación no válida');
@@ -333,7 +333,7 @@ function calculateMasterFleet(op,routes,catalog){
   }}
   if(use.maxDistanceKm!=null&&distance>use.maxDistanceKm)throw Error('Distancia máxima excedida');
   // A vehicle forbidden at toll stations is not viable when route coverage is unknown.
-  if(use.allowsTolls===false&&incomplete)throw Error('Cobertura de peajes insuficiente para perfil local');
+  if(use.allowsTolls===false&&(incomplete||indices.some(i=>parts.get(i).out.source!=='osrm'||!catalog.length||matchCache.get(parts.get(i).out)?.some(x=>x.layer!=='OCULTO'))))throw Error('Cobertura de peajes insuficiente para perfil local');
   const rate=fixedHour(use,t);
   const unitCost=sum(indices.map(i=>{const q=parts.get(i),l=plan.legs[i];const travel=q.outbound.total+(q.returning?.total??0)+q.coldPrep;const h=loading(i,1).hours+unloading(i+1,1).hours+wait(i);return travel+h*(rate+coldRate(use,l.preservation));}));
   return {vehicle:use,capacity,parts,rate,unitCost,incomplete};
