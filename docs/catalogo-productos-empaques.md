@@ -19,3 +19,6 @@ Se carga prioridad 1 automáticamente al elegir producto/estado. Alternativa rec
 
 ## Desarrollo local (opcional)
 npm run dev genera antes de servir; npm test valida maestro y prueba regresiones. No editar src/catalog-data.js. `python3 scripts/build-pages.py` genera el sitio real.
+
+## Valor de empaque incluido en el precio del producto
+Se calcula siempre el valor de referencia de los empaques requeridos, usando el precio por uso y reposición para retornables o el precio de adquisición para desechables. Si el usuario marca que el precio del producto ya incluye el empaque, la distribución del costo muestra ese valor como referencia no sumada (costo incremental cero). Si no lo marca, el mismo importe se suma al total logístico. No cambia el peso, el número de empaques ni la lógica de reutilización. La calculadora no estima el precio de compra del producto.

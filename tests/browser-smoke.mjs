@@ -160,11 +160,11 @@ try{
  await autoDetail.locator('summary').click();
  assert.match(await autoDetail.innerText(),/Guayabal/);
  assert.match(await autoDetail.innerText(),/32\.100|32100/);
- assert.match(await autoDetail.innerText(),/Presupuesto V8 condicionado al paso y sentido/);
+ assert.match(await autoDetail.innerText(),/Se dispone de esta tarifa de peaje; sin embargo, se recomienda validar el valor según el tipo de vehículo/);
  await page.locator('#steps [data-step="3"]').click();
  await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
  await page.locator('.segment-editor details summary').click();
- assert.match(await page.locator('.segment-editor').innerText(),/Presupuesto V8 condicionado al paso y sentido/);
+ assert.match(await page.locator('.segment-editor').innerText(),/Se dispone de esta tarifa de peaje; sin embargo, se recomienda validar el valor según el tipo de vehículo/);
  await page.locator(tollSelector+'[data-field="category"]').selectOption('III');
  assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'23100');
  assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),true);
@@ -193,6 +193,9 @@ try{
   for(const t of info.tables)assert.equal(t.sum,t.total);
  }
  await auditResult();
+ const includedPackage=page.locator('#result-breakdown .cost-detail').first().locator('tbody tr').filter({hasText:'Empaques (incluidos en el precio del producto)'});
+ assert.equal(await includedPackage.getAttribute('data-cost-cop'),'0');
+ assert.match(await includedPackage.innerText(),/\$\s*[1-9][\d.]* \(referencia; no se suma\)/);
  const originDetail=page.locator('[data-node-cost="origin"]');
  await originDetail.locator('summary').click();
  assert.match(await originDetail.innerText(),/Cargue del producto/);

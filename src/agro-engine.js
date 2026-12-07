@@ -268,8 +268,9 @@ export function calculateAgro(op,routes,catalog=[]){
  });
  // Compra por uso del máximo de empaques simultáneos; no cobrar otra vez en cada tramo.
  const maxUnits=op.mode==='relevo'&&op.reusePackaging!==true?sum(plan.legs.map(l=>l.units)):Math.max(...plan.legs.map(l=>l.units));
- const purchase=op.packagingIncluded?0:maxUnits*(box.returnable?box.purchaseCOP/box.cycles:box.purchaseCOP);
- const packageCost=purchase+(op.packagingIncluded||!box.returnable?0:maxUnits*box.purchaseCOP*box.replacementPct/100);
+ const packageReferenceCost=maxUnits*(box.returnable?box.purchaseCOP/box.cycles+box.purchaseCOP*box.replacementPct/100:box.purchaseCOP);
+ // El valor de referencia se informa incluso si ya forma parte del precio del producto.
+ const packageCost=op.packagingIncluded?0:packageReferenceCost;
  const nodeCost=sum(rows.map(n=>n.cost)),transportCost=sum(results.map(l=>l.cost));
  const commercialBase=transportCost-sum(results.map(l=>l.outbound.tolls+(l.returning?.tolls??0)))+sum(rows.map(n=>n.timeCost+n.coldTime));
  const commercialCost=op.contractMode==='contratado'?commercialBase*(op.commercialPct??0)/100:0,total=nodeCost+transportCost+packageCost+commercialCost;
@@ -280,7 +281,7 @@ export function calculateAgro(op,routes,catalog=[]){
  if(op.mode==='relevo'&&op.reusePackaging!==true)warnings.push('Cada tramo utiliza su propio conjunto de empaques; se contabiliza su adquisición o costo por uso.');
  if(results.some(l=>l.transitLoss>0)&&op.rejectPct>0)warnings.push('La merma física declarada por tramo y el rechazo final deben corresponder a fenómenos distintos para evitar duplicidades.');
  return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
-  nodes:rows,legs:results,totalVehicles,packageCost,nodeCost,transportCost,commercialCost,total,
+  nodes:rows,legs:results,totalVehicles,packageCost,packageReferenceCost,packagingIncluded:Boolean(op.packagingIncluded),nodeCost,transportCost,commercialCost,total,
   ...(op.cycleMode==='dedicado'?{returnKm:sum(results.map(l=>l.back.distanceKm)),returnHours:sum(results.map(l=>l.back.durationMin/60)),returnCost:sum(results.map(l=>l.returning.total))}:{}),
   perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,
   incomplete:results.some(l=>l.back&&(l.back.source!=='osrm'||l.bt.missing.length||!catalog.length))||rows.some(n=>n.details.some(s=>s.missing))||results.some(l=>l.vehicle.profileVersion===3&&(l.settings.tollMode??'auto')==='auto'&&(l.ot.missing.length>0||l.out.source!=='osrm'||!catalog.length)),
@@ -395,8 +396,9 @@ function calculateMasterFleet(op,routes,catalog){
   return {...row,loading:load.cost,unloading:unload.cost,timeCost,coldTime,handlingHours:load.hours+unload.hours,cost:row.cost+load.cost+unload.cost+timeCost+coldTime};
  });
  const maxUnits=op.mode==='relevo'&&op.reusePackaging!==true?sum(plan.legs.map(l=>l.units)):Math.max(...plan.legs.map(l=>l.units));
- const purchase=op.packagingIncluded?0:maxUnits*(box.returnable?box.purchaseCOP/box.cycles:box.purchaseCOP);
- const packageCost=purchase+(op.packagingIncluded||!box.returnable?0:maxUnits*box.purchaseCOP*box.replacementPct/100);
+ const packageReferenceCost=maxUnits*(box.returnable?box.purchaseCOP/box.cycles+box.purchaseCOP*box.replacementPct/100:box.purchaseCOP);
+ // El valor de referencia se informa incluso si ya forma parte del precio del producto.
+ const packageCost=op.packagingIncluded?0:packageReferenceCost;
  const nodeCost=sum(rows.map(n=>n.cost)),transportCost=sum(results.map(l=>l.cost)),commercialCost=commercial*(transportCost-sum(results.map(l=>l.outbound.tolls+(l.returning?.tolls??0)))+sum(rows.map(n=>n.timeCost+n.coldTime))),total=nodeCost+transportCost+packageCost+commercialCost;
  const transitLossKg=sum(results.map(l=>l.transitLoss)),addedKg=sum(rows.map(n=>n.addedKg)),lossKg=sum(rows.map(n=>n.lossKg+(n.rejectedKg??0)))+transitLossKg;
  const forwardHours=sum(results.map(l=>l.out.durationMin/60+l.coldPrepHours))+sum(rows.map(n=>n.hours+n.handlingHours))+results.length*p.nodeCosts.waitingHours;
@@ -405,5 +407,5 @@ function calculateMasterFleet(op,routes,catalog){
  if(rows.some(n=>n.details.some(s=>s.missing)))warnings.push('Existen servicios sin tarifa estimable.');
  if(dedicated)warnings.push('Vuelta por ruta independiente, sin carga ni frío activo; consumo conservador sin ahorro por vacío.');
  if(op.mode==='relevo'&&op.reusePackaging!==true)warnings.push('Empaques independientes por tramo.');
- return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,nodes:rows,legs:results,totalVehicles:sum(selected.map(s=>sum(s.groups.map(g=>g.count)))),packageCost,nodeCost,transportCost,commercialCost,total,...(dedicated?{returnKm:sum(results.map(l=>l.back.distanceKm)),returnHours:sum(results.map(l=>l.back.durationMin/60)),returnCost:sum(results.map(l=>l.returning.total))}:{}),perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,incomplete:results.some(l=>l.incomplete)||rows.some(n=>n.details.some(s=>s.missing)),outboundKm:sum(results.map(l=>l.out.distanceKm)),warnings:[...new Set(warnings)],fleetMode:auto?'auto':'manual'};
+ return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,nodes:rows,legs:results,totalVehicles:sum(selected.map(s=>sum(s.groups.map(g=>g.count)))),packageCost,packageReferenceCost,packagingIncluded:Boolean(op.packagingIncluded),nodeCost,transportCost,commercialCost,total,...(dedicated?{returnKm:sum(results.map(l=>l.back.distanceKm)),returnHours:sum(results.map(l=>l.back.durationMin/60)),returnCost:sum(results.map(l=>l.returning.total))}:{}),perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,incomplete:results.some(l=>l.incomplete)||rows.some(n=>n.details.some(s=>s.missing)),outboundKm:sum(results.map(l=>l.out.distanceKm)),warnings:[...new Set(warnings)],fleetMode:auto?'auto':'manual'};
 }

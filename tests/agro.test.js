@@ -191,3 +191,5 @@ test('V8 suma automáticamente peajes de cada vehículo al costo del envío sin 
  close(a.total-b.total,a.legs[0].outbound.tolls);
  assert.ok(a.warnings.some(w=>w.includes('Se debe confirmar valor, sentido u otro')));
 });
+
+test('Empaque incluido conserva valor informativo sin duplicar costo logístico',()=>{for(const mode of ['continuo','relevo'])for(const id of ['canastilla','caja']){const {op,routes}=model(3);op.mode=mode;op.packagingId=id;op.packagingIncluded=true;const included=calculateAgro(op,routes);assert.equal(included.packageCost,0);assert.equal(included.packagingIncluded,true);assert.ok(included.packageReferenceCost>0);op.packagingIncluded=false;const separate=calculateAgro(op,routes);close(separate.packageCost,included.packageReferenceCost);close(separate.packageReferenceCost,included.packageReferenceCost);close(separate.total,included.total+included.packageReferenceCost);assert.equal(separate.packagingIncluded,false);}});
