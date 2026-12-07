@@ -163,7 +163,7 @@ function renderResult(){
   const data=roundedCostRows(rows,total);
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
  };
- const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
+ const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:'')+(x.osmTollNode?' · Nodo OSM en ruta':''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
  const tollTotal=r.legs.reduce((sum,l)=>sum+l.outbound.tolls,0),tollMissing=r.legs.reduce((sum,l)=>sum+l.ot.missing.length,0),tollReview=r.legs.reduce((sum,l)=>sum+(l.ot.review?.length??0),0);
  const generalRows=[
   {cells:['Servicios, cargue, descargue, espera y frío en los lugares'],cost:r.nodeCost},
@@ -257,7 +257,7 @@ async function characterize(key,route,token){
  const terrain=await enrichRoute(route).catch(()=>null);
  if(token!==sequence||!terrain)return;
  route.terrain=terrain;
- if(routes[key]?.outbound===route){recalc();}
+ if(routes[key]?.outbound===route){recalc();draw();}
 }
 async function refresh(){
  const token=++sequence;routes={};choices={};fitNeeded=true;

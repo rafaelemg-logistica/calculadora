@@ -75,11 +75,14 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=300){
     }
     if(nearest<=(toll.v8?toleranceM:Math.min(toleranceM,160))){
       const needsCategory=Boolean(toll.v8||toll.v5&&Object.keys(toll.vehicleDescriptions??{}).length);
+      // Un nodo toll_booth presente en las anotaciones OSRM aporta evidencia de paso.
+      // La ausencia de nodo OSM no demuestra que la estación no exista o no cobre.
+      const node=(route.terrain?.tollNodes??[]).find(n=>distanceToSegmentM(point,[n.lat,n.lng],[n.lat,n.lng]).distanceM<=60);
       found.push({
         ...toll,category,needsCategory,
         rateCOP:needsCategory?null:referenceRate(toll,category),
         distanceM:Math.round(nearest),position:total?progress/total:0,
-        confidence:'proximidad espacial'
+        confidence:node?'nodo de peaje en ruta OSRM':'proximidad espacial',osmTollNode:node?.id??null
       });
     }
   }

@@ -19,7 +19,7 @@ function attrs(p,ways){let best=Infinity,next=Infinity,chosen=null;for(const w o
 }
 export function enrichRoute(route){
  if(route.source!=='osrm')return Promise.resolve(unknownTerrain(route.distanceKm));
- const key=JSON.stringify(route.coordinates)+':'+route.distanceKm;if(cache.has(key))return cache.get(key);
+ const key=JSON.stringify([route.coordinates,route.nodeIds??[],route.distanceKm]);if(cache.has(key))return cache.get(key);
  const work=serial(async()=>{try{
  // Public services are optional and rate-bounded; 600 samples maximum per route.
  const samples=sampleRoute(route.coordinates,Math.max(100,Math.ceil(route.distanceKm*1000/599)));
@@ -27,13 +27,15 @@ export function enrichRoute(route){
  // Do not submit giant Overpass bounding boxes; small, route-aligned batches.
  const mid=samples.slice(0,-1).map((p,i)=>({lat:(p.lat+samples[i+1].lat)/2,lng:(p.lng+samples[i+1].lng)/2}));
  const intervals=mid.map(()=>({surface:null,urban:null,structure:null}));
- for(let start=0;start<mid.length;start+=100){
-  const part=mid.slice(start,start+100),lat=part.map(p=>p.lat),lng=part.map(p=>p.lng);
+ const routeNodes=new Set(route.nodeIds??[]),tollNodes=new Map();
+ for(let start=0;start<mid.length;start+=50){
+  const part=mid.slice(start,start+50),lat=part.map(p=>p.lat),lng=part.map(p=>p.lng);
   const bbox=[Math.min(...lat)-.0004,Math.min(...lng)-.0004,Math.max(...lat)+.0004,Math.max(...lng)+.0004];
   if((bbox[2]-bbox[0])*(bbox[3]-bbox[1])>.035)continue;
-  const q='[out:json][timeout:10];way["highway"]('+bbox.join(',')+');out tags geom;';
+  const box=bbox.join(',');const q='[out:json][timeout:10];(way["highway"]('+box+');node["barrier"="toll_booth"]('+box+'););out tags geom;';
   const [osm,urban]=await Promise.all([json('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q)).catch(()=>null),dane(bbox).catch(()=>null)]);
-  const ways=(osm?.elements??[]).filter(w=>Array.isArray(w.geometry)&&w.geometry.length>1);
+  const ways=(osm?.elements??[]).filter(w=>w.type==='way'&&Array.isArray(w.geometry)&&w.geometry.length>1);
+  for(const n of osm?.elements??[])if(n.type==='node'&&n.tags?.barrier==='toll_booth'&&routeNodes.has(String(n.id))&&Number.isFinite(n.lat)&&Number.isFinite(n.lon))tollNodes.set(String(n.id),{id:String(n.id),lat:n.lat,lng:n.lon});
   for(let j=0;j<part.length;j++){const a=attrs(part[j],ways),official=daneUrban(part[j],urban);intervals[start+j]={...a,urban:official===null?a.urban:official};}
  }
  // SRTM30m, 100 points/request, <=1 call/second. No elevation through structures.
@@ -41,7 +43,7 @@ export function enrichRoute(route){
  if(intervals.some(x=>x.urban===false&&x.surface&&x.structure===false)){
   for(let start=0;start<samples.length;start+=100){const part=samples.slice(start,start+100);try{const delay=Math.max(0,1100-(Date.now()-lastElevation));if(delay)await new Promise(r=>setTimeout(r,delay));lastElevation=Date.now();const data=await json('https://api.opentopodata.org/v1/srtm30m?interpolation=bilinear&locations='+encodeURIComponent(part.map(p=>p.lat+','+p.lng).join('|')));if(data.status==='OK'&&data.results?.length===part.length)part.forEach((p,i)=>{if(Number.isFinite(data.results[i].elevation))p.elevM=data.results[i].elevation;});}catch{}}
  }
- return {...summarize(segmentsFromSamples(samples,intervals,route.distanceKm,Math.max(300,Math.ceil(route.distanceKm*1000/599)*3))),method:'DANE MGN 2025 / OSM / SRTM30m',sampleCount:samples.length};
+ return {...summarize(segmentsFromSamples(samples,intervals,route.distanceKm,Math.max(300,Math.ceil(route.distanceKm*1000/599)*3))),method:'DANE MGN 2025 / OSM / SRTM30m',sampleCount:samples.length,tollNodes:[...tollNodes.values()]};
  }catch{return unknownTerrain(route.distanceKm);}});
  cache.set(key,work);if(cache.size>32)cache.delete(cache.keys().next().value);return work;
 }

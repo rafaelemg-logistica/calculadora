@@ -13,3 +13,7 @@ test('Costo por vehículo, sensibilidad y autonomía',()=>{const v=VEHICLES.find
 
 import {inUrban,daneUrban} from '../src/terrain-provider.js';
 test('DANE: polígono, hueco y respuesta incompleta',()=>{const features=[{geometry:{type:'Polygon',coordinates:[[[0,0],[10,0],[10,10],[0,10],[0,0]],[[3,3],[7,3],[7,7],[3,7],[3,3]]]}}];assert.equal(inUrban({lat:1,lng:1},features),true);assert.equal(inUrban({lat:5,lng:5},features),false);assert.equal(daneUrban({lat:1,lng:1},{type:'FeatureCollection',features}),true);assert.equal(daneUrban({lat:12,lng:12},{type:'FeatureCollection',features}),false);assert.equal(daneUrban({lat:12,lng:12},{type:'FeatureCollection',features,exceededTransferLimit:true}),null);assert.equal(daneUrban({lat:0,lng:0},{error:{code:500}}),null);});
+
+import {normalizeOsrmRoutes} from '../src/routing.js';
+import {matchTollsToRoute} from '../src/tolls.js';
+test('Evidencia topológica positiva de peaje y contingencia espacial',()=>{const [route]=normalizeOsrmRoutes({code:'Ok',routes:[{distance:1000,duration:120,geometry:{coordinates:[[-74,4],[-74,4.009]]},legs:[{annotation:{nodes:[123,456,123]}}]}]});assert.deepEqual(route.nodeIds,['123','456']);const station={id:'p',lat:4.0045,lng:-74,v8:true,tariffs:{}};assert.equal(matchTollsToRoute(route,[station],'I')[0].osmTollNode,null);route.terrain={tollNodes:[{id:'123',lat:4.0045,lng:-74}]};assert.equal(matchTollsToRoute(route,[station],'I')[0].osmTollNode,'123');});
