@@ -1,0 +1,65 @@
+{
+  "source": "Conciliacion_SICETAC_V0_5.xlsx, Rutas, corte 2026-12-01; referencia transcrita, no consulta oficial nueva",
+  "routes": [
+    {
+      "id": 12840,
+      "direction": "Espinal → Bogotá",
+      "via": "Fusagasugá, Silvania, Soacha",
+      "km": {
+        "plano": 72.83,
+        "ondulado": 37.67,
+        "montana": 17.93,
+        "urbano": 20,
+        "afirmado": 0
+      },
+      "totalKm": 148.43
+    },
+    {
+      "id": 12876,
+      "direction": "Bogotá → Espinal",
+      "via": "Soacha, Silvania, Fusagasugá",
+      "km": {
+        "plano": 77.11,
+        "ondulado": 31.84,
+        "montana": 18.78,
+        "urbano": 20,
+        "afirmado": 0
+      },
+      "totalKm": 147.73
+    }
+  ],
+  "tolls": [
+    {
+      "profile": "P1",
+      "official": 51100,
+      "v8": 58300
+    },
+    {
+      "profile": "P2",
+      "official": 64700,
+      "v8": 74300
+    },
+    {
+      "profile": "P3",
+      "official": 72400,
+      "v8": 82000
+    },
+    {
+      "profile": "P4",
+      "official": 131800,
+      "v8": 161000
+    },
+    {
+      "profile": "P5",
+      "official": 193400,
+      "v8": 243600
+    },
+    {
+      "profile": "P6",
+      "official": 222400,
+      "v8": 281600
+    }
+  ],
+  "officialCostCaptures": 0,
+  "preparedCases": 54
+}

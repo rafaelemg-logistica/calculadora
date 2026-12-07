@@ -66,14 +66,22 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=300){
   const found=[];
   for(const toll of tolls){
     if(!toll.v8&&toll.v5&&toll.routeUse==='EXCLUIR')continue;
-    let nearest=Infinity,progress=0, traveled=0;
-    const point=[toll.lat,toll.lng];
+    const point=[toll.lat,toll.lng],limit=toll.v8?toleranceM:Math.min(toleranceM,160),events=[];
+    let traveled=0,active=null;
     for(let i=1;i<coords.length;i++){
       const test=distanceToSegmentM(point,coords[i-1],coords[i]);
-      if(test.distanceM<nearest){nearest=test.distanceM;progress=traveled+test.fraction*lengths[i-1];}
+      if(test.distanceM<=limit){const progress=traveled+test.fraction*lengths[i-1];
+       // A second approach separated by >=1 km outside the first event is a new candidate.
+       if(active&&progress-active.last>1000){events.push(active);active=null;}
+       if(!active)active={nearest:test.distanceM,progress,last:progress,index:i};
+       if(test.distanceM<active.nearest)Object.assign(active,{nearest:test.distanceM,progress,index:i});
+       active.last=progress;
+      }else if(active&&traveled-active.last>1000){events.push(active);active=null;}
       traveled+=lengths[i-1];
     }
-    if(nearest<=(toll.v8?toleranceM:Math.min(toleranceM,160))){
+    if(active)events.push(active);
+    const candidates=toll.v8?events:events.sort((a,b)=>a.nearest-b.nearest).slice(0,1);
+    for(const {nearest,progress,index} of candidates){
       const needsCategory=Boolean(toll.v8||toll.v5&&Object.keys(toll.vehicleDescriptions??{}).length);
       // Un nodo toll_booth presente en las anotaciones OSRM aporta evidencia de paso.
       // La ausencia de nodo OSM no demuestra que la estación no exista o no cobre.
@@ -82,7 +90,7 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=300){
         ...toll,category,needsCategory,
         rateCOP:needsCategory?null:referenceRate(toll,category),
         distanceM:Math.round(nearest),position:total?progress/total:0,
-        confidence:node?'nodo de peaje en ruta OSRM':'proximidad espacial',osmTollNode:node?.id??null
+        confidence:node?'nodo de peaje en ruta OSRM':'proximidad espacial',osmTollNode:node?.id??null,eventId:toll.id+'@'+Math.round(progress),passBearing:Math.atan2((coords[index][1]-coords[index-1][1])*Math.cos(radians(coords[index][0])),coords[index][0]-coords[index-1][0])*180/Math.PI
       });
     }
   }
@@ -146,7 +154,7 @@ export function tollSelection(matches,overrides={},vehicleKey=''){
       const manual=Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0;
       const category=explicit?custom.category:p.category;
       const rateCOP=p.excluded?null:manual?custom.rateCOP:explicit?referenceRate(match,category):p.rateCOP;
-      return {...match,category,categoryResolved:!!category,enabled,rateCOP,documentedNoCharge:rateCOP===0&&!manual,needsConfirmation:false,observation:p.reason,rateOrigin:manual?'Valor ajustado por usuario':p.reason,tariffSource:match.tariffs?.[category]?.source??'',tariffDate:match.tariffs?.[category]?.date??'',lowCOP:p.lowCOP};
+      return {...match,category,categoryResolved:!!category,enabled,rateCOP,documentedNoCharge:rateCOP===0&&!manual,needsConfirmation:false,observation:p.reason+(match.direction?' · Sentido publicado: '+match.direction:' · Sentido no acreditado')+(match.restriction?' · '+match.restriction:''),rateOrigin:manual?'Valor ajustado por usuario':p.reason,tariffSource:match.tariffs?.[category]?.source??'',tariffDate:match.tariffs?.[category]?.date??'',lowCOP:p.lowCOP};
      }
      const allowed=v8CategoryOptions(match);
       const explicit=typeof custom.category==='string'&&allowed.includes(custom.category);

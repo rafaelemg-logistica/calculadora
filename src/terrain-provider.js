@@ -1,5 +1,9 @@
 import {sampleRoute,segmentsFromSamples,summarize,unknownTerrain,haversineM} from './terrain.js';
 const cache=new Map();let queue=Promise.resolve(),lastElevation=0;
+const CACHE_VERSION='v4-terreno-1',TTL=7*86400000;
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16);}
+function cached(key){try{const data=JSON.parse(localStorage.getItem(CACHE_VERSION+':'+hash(key)));if(data?.key===key&&Date.now()-data.at<TTL)return data.terrain;}catch{}return null;}
+function store(key,terrain){if(!terrain||terrain.coverage<=0)return;try{const k=CACHE_VERSION+':'+hash(key);localStorage.setItem(k,JSON.stringify({key,at:Date.now(),terrain}));const keys=Object.keys(localStorage).filter(x=>x.startsWith(CACHE_VERSION+':'));for(const x of keys.slice(0,Math.max(0,keys.length-12)))if(x!==k)localStorage.removeItem(x);}catch{}}
 const DANE='https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2025/Serv_CapasMGN_2025/FeatureServer/305/query';
 const serial=fn=>{const p=queue.then(fn,fn);queue=p.catch(()=>{});return p;};
 async function json(url,options={}){const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{...options,signal:c.signal});if(!r.ok)throw Error('Proveedor '+r.status);return await r.json();}finally{clearTimeout(timer);}}
@@ -17,10 +21,10 @@ function attrs(p,ways){let best=Infinity,next=Infinity,chosen=null;for(const w o
  const incline=typeof t.incline==='string'&&/^[+-]?\d+(\.\d+)?%$/.test(t.incline)?Math.abs(parseFloat(t.incline)):null;
  return {surface:t.surface??null,urban,structure,gradePct:incline};
 }
-export function enrichRoute(route){
+export function enrichRoute(route,isCurrent=()=>true){
  if(route.source!=='osrm')return Promise.resolve(unknownTerrain(route.distanceKm));
- const key=JSON.stringify([route.coordinates,route.nodeIds??[],route.distanceKm]);if(cache.has(key))return cache.get(key);
- const work=serial(async()=>{try{
+ const key=JSON.stringify([route.coordinates,route.nodeIds??[],route.distanceKm]);const old=cached(key);if(old)return Promise.resolve(old);if(cache.has(key))return cache.get(key);
+ const work=serial(async()=>{try{if(!isCurrent())return null;
  // Public services are optional and rate-bounded; 600 samples maximum per route.
  const samples=sampleRoute(route.coordinates,Math.max(100,Math.ceil(route.distanceKm*1000/599)));
  if(samples.length<2||samples.length>610)return unknownTerrain(route.distanceKm);
@@ -28,7 +32,7 @@ export function enrichRoute(route){
  const mid=samples.slice(0,-1).map((p,i)=>({lat:(p.lat+samples[i+1].lat)/2,lng:(p.lng+samples[i+1].lng)/2}));
  const intervals=mid.map(()=>({surface:null,urban:null,structure:null}));
  const routeNodes=new Set(route.nodeIds??[]),tollNodes=new Map();
- for(let start=0;start<mid.length;start+=50){
+ for(let start=0;start<mid.length;start+=50){if(!isCurrent())return null;
   const part=mid.slice(start,start+50),lat=part.map(p=>p.lat),lng=part.map(p=>p.lng);
   const bbox=[Math.min(...lat)-.0004,Math.min(...lng)-.0004,Math.max(...lat)+.0004,Math.max(...lng)+.0004];
   if((bbox[2]-bbox[0])*(bbox[3]-bbox[1])>.035)continue;
@@ -41,9 +45,9 @@ export function enrichRoute(route){
  // SRTM30m, 100 points/request, <=1 call/second. No elevation through structures.
  // Only request elevation when it can resolve an economically classifiable segment.
  if(intervals.some(x=>x.urban===false&&x.surface&&x.structure===false)){
-  for(let start=0;start<samples.length;start+=100){const part=samples.slice(start,start+100);try{const delay=Math.max(0,1100-(Date.now()-lastElevation));if(delay)await new Promise(r=>setTimeout(r,delay));lastElevation=Date.now();const data=await json('https://api.opentopodata.org/v1/srtm30m?interpolation=bilinear&locations='+encodeURIComponent(part.map(p=>p.lat+','+p.lng).join('|')));if(data.status==='OK'&&data.results?.length===part.length)part.forEach((p,i)=>{if(Number.isFinite(data.results[i].elevation))p.elevM=data.results[i].elevation;});}catch{}}
+  for(let start=0;start<samples.length;start+=100){if(!isCurrent())return null;const part=samples.slice(start,start+100);try{const delay=Math.max(0,1100-(Date.now()-lastElevation));if(delay)await new Promise(r=>setTimeout(r,delay));lastElevation=Date.now();const data=await json('https://api.opentopodata.org/v1/srtm30m?interpolation=bilinear&locations='+encodeURIComponent(part.map(p=>p.lat+','+p.lng).join('|')));if(data.status==='OK'&&data.results?.length===part.length)part.forEach((p,i)=>{if(Number.isFinite(data.results[i].elevation))p.elevM=data.results[i].elevation;});}catch{}}
  }
- return {...summarize(segmentsFromSamples(samples,intervals,route.distanceKm,Math.max(300,Math.ceil(route.distanceKm*1000/599)*3))),method:'DANE MGN 2025 / OSM / SRTM30m',sampleCount:samples.length,tollNodes:[...tollNodes.values()]};
+ const segments=segmentsFromSamples(samples,intervals,route.distanceKm,Math.max(300,Math.ceil(route.distanceKm*1000/599)*3));return {...summarize(segments),segments:segments.map((s,i)=>({costClass:s.costClass,relief:s.relief,surface:s.surfaceClass,urban:s.urban,gradePct:s.gradePct,km:s.km,coordinates:[[samples[i].lat,samples[i].lng],[samples[i+1].lat,samples[i+1].lng]]})),method:'DANE MGN 2025 / OSM / SRTM30m',sampleCount:samples.length,tollNodes:[...tollNodes.values()]};
  }catch{return unknownTerrain(route.distanceKm);}});
- cache.set(key,work);if(cache.size>32)cache.delete(cache.keys().next().value);return work;
+ cache.set(key,work);if(cache.size>32)cache.delete(cache.keys().next().value);work.then(t=>{if(t?.coverage>0)store(key,t);else cache.delete(key);});return work;
 }

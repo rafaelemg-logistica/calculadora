@@ -19,6 +19,7 @@ export function stationScheme(t){
  return null;
 }
 export function profileTariff(t,cls){
+ if(t.profileTariffs&&Object.hasOwn(t.profileTariffs,cls))return t.profileTariffs[cls];
  if(t.layer==='OCULTO'||t.retired)return {excluded:true,category:'',rateCOP:null,lowCOP:null,reason:'Estación excluida según capa V8'};
  const scheme=stationScheme(t),categories=schemes[scheme]?.[cls];
  if(!categories)return {category:'',rateCOP:null,lowCOP:null,reason:cls==='MOTO'?'Perfil local sin categoría acreditada':'Esquema tarifario no identificable'};
@@ -27,3 +28,6 @@ export function profileTariff(t,cls){
  valid.sort((a,b)=>b.rate-a.rate);
  return {category:valid[0].category,rateCOP:valid[0].rate,lowCOP:valid.at(-1).rate,reason:'Presupuesto V8 condicionado al paso y sentido',scheme,categories};
 }
+
+export const TOLL_CLASSES=['MOTO','LIG','MINI','C2P','C2X','C2G','C34','C5','C6'];
+export function compileProfileMatrix(stations){return stations.map(t=>({...t,profileTariffs:Object.fromEntries(TOLL_CLASSES.map(c=>[c,profileTariff(t,c)]))}));}

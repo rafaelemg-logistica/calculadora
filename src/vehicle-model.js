@@ -1,3 +1,5 @@
+import {vehicleCapacity} from './mango-engine.js';
+import {SERVICE_DEFAULTS} from './service-model.js';
 import {energyCost,unknownTerrain,FACTORS} from './terrain.js';
 // Catálogo Perfiles_operativos.csv / Parámetros Vehiculares V2 (06/12/2026).
 // Capacidad operativa incluye empaques. No implica homologación ni dimensiones interiores.
@@ -23,20 +25,51 @@ const rows=[
  ['S_3S2','Articulado 3S2','Genérico 3 ejes + semi 2',5,48000,30000,'ACPM','T3',66.1,'L/100km',550000000,100000000,120,1.5,1621900,176,100000,600000,'C5'],
  ['S_3S3','Articulado 3S3','Genérico 3 ejes + semi 3',6,52000,34000,'ACPM','T3',66.1,'L/100km',550000000,120000000,120,1.5,1621900,176,100000,600000,'C6']
 ];
+// Dimensiones útiles de escenario, no homologación. Vans: volumen publicado; platón: altura de borde conservadora.
+export const BODIES={
+ MOTO_CAR:[1.76,1.50,.36,null,'Bajaj folleto, platón; altura de borde'],
+ VAN_N400:[0,0,0,3.1,'Chevrolet ficha 2027, volumen publicado; estiba no acreditada'],
+ VAN_KANGOO:[0,0,0,3.3,'Renault Express, volumen publicado; estiba no acreditada'],
+ PICK_SR:[1.525,1.54,.48,null,'Hilux doble cabina, referencia histórica de platón'],
+ PICK_SRV:[1.525,1.54,.48,null,'Hilux doble cabina, referencia histórica de platón'],
+ MINI_1600:[2.7,1.5,1.5,null,'Escenario furgón sobre largo carrozable 2.9 m'],
+ MINI_EW:[2.5,1.45,1.5,null,'Escenario furgón, no homologado'],
+ L_FHRXL:[3.8,1.9,1.9,null,'Escenario furgón'],L_FKR:[4.2,2,2,null,'Escenario furgón'],
+ L_FPR:[4.8,2.1,2.1,null,'Escenario furgón'],L_DPR:[5,2.1,2.2,null,'Escenario furgón'],L_FQR:[5,2.1,2.2,null,'Escenario furgón'],
+ S_C2:[5.8,2.3,2.4,null,'Escenario furgón'],S_C3:[7.2,2.35,2.45,null,'Escenario furgón'],
+ S_2S2:[11.5,2.35,2.45,null,'Escenario semirremolque'],S_2S3:[12.5,2.35,2.45,null,'Escenario semirremolque'],
+ S_3S2:[12.5,2.35,2.45,null,'Escenario semirremolque'],S_3S3:[12.5,2.35,2.45,null,'Escenario semirremolque']
+};
+// V0.7 Frio: CAMION, 4.8M equipo + 15M adecuación incremental; 2772 COP/h fijo, .25 gal/h.
+// 300 kg y pérdida interior .10m por cara: hipótesis de planeación, no instalación certificada.
+// Se limita a perfiles de camión liviano; no extrapolar a articulados ni van.
+export const COLD_IDS=['L_FHRXL','L_FKR','L_FPR','L_DPR','L_FQR'];
+export function bodyDefaults(v){const [l,w,h,vol,source]=BODIES[v.id];return {...v,lengthM:l,widthM:w,heightM:h,volumeM3:vol??l*w*h,volumeUnverified:true,bodySource:source,coldCapable:COLD_IDS.includes(v.id),coldFuelLh:COLD_IDS.includes(v.id)? .25*3.785411784:0,coldEquipmentCOPH:COLD_IDS.includes(v.id)?2772:0,operatingTareKg:v.pbvKg===null?null:v.pbvKg-v.payloadKg,bodyVersion:4};}
+export function configuredVehicle(v,preservation){if(preservation!=='refrigerado')return v;if(!v.coldCapable||!COLD_IDS.includes(v.id))throw Error('Sin escenario frigorífico compatible para este perfil.');const l=v.lengthM-.2,w=v.widthM-.2,h=v.heightM-.2,payloadKg=v.payloadKg-300;if(Math.min(l,w,h,payloadKg)<=0)throw Error('Carrocería refrigerada sin capacidad útil.');return {...v,lengthM:l,widthM:w,heightM:h,payloadKg,volumeM3:Math.min(v.volumeM3,l*w*h),operatingTareKg:v.operatingTareKg+300,coldScenario:true};}
+export function operationalCapacity(box,v){
+ const weight=Math.floor(v.payloadKg/(box.capacityKg+box.tareKg)),vol=box.lengthM*box.widthM*box.heightM;
+ const volume=v.volumeM3>0?Math.floor(v.volumeM3/vol):Infinity;
+ if(v.lengthM>0&&v.widthM>0&&v.heightM>0&&v.volumeM3>0)return vehicleCapacity(box,v);
+ return {unitsPerVehicle:Math.min(weight,volume)};
+}
+
 export const VEHICLES=rows.map(([id,family,reference,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass])=>({
  id,family,reference,name:family+' · '+reference+' · '+energy,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass,
  tollCategory:({MOTO:'I',LIG:'I',MINI:'I',C2P:'III',C2X:'IV',C2G:'IV',C34:'V',C5:'VI',C6:'VII'})[tollClass],
  volumeM3:0,lengthM:0,widthM:0,heightM:0,volumeUnverified:true,costFactor:1,coldCapable:false,coldFuelLh:0,coldEquipmentCOPH:0,batteryKWh:id==='MINI_EW'?42:0,profileVersion:3,
  consumptionEvidence:id==='MOTO_CAR'||id==='MINI_1600'?'Supuesto':energy==='Electricidad'?'Catálogo nominal':terrainGroup==='LIV'?'Proxy UPME histórico':'UPME línea base 2024; proxy por configuración'
-}));
+})).map(bodyDefaults);
 export const ECONOMY={salaryCOP:1750905,transportAidCOP:249095,laborProvision:.4,residual:.15,annualRate:.08,maintenanceFraction:.05,contingency:.075,movingShare:.8,gasolineCOPPerGallon:16331,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2};
-export function operationalParameters(old){if(old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy)return structuredClone(old);return {...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};}
+export function operationalParameters(old){const p=old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy?structuredClone(old):{...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};p.vehicles=p.vehicles.map(v=>v.bodyVersion===4?v:{...bodyDefaults(v),...(v.volumeM3>0?{volumeM3:v.volumeM3,lengthM:v.lengthM,widthM:v.widthM,heightM:v.heightM,bodySource:'Configuración previa del usuario'}:{})});p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return p;}
 const legacyMap={LIV:'L_FKR',C2:'S_C2',C3:'S_C3',TRACTO:'S_3S2'};
 export function migrateOperational(op){const old=op.parameters;op.parameters=operationalParameters(old);const ids=new Set(op.parameters.vehicles.map(v=>v.id));const map=id=>ids.has(id)?id:legacyMap[id]??'S_C2';op.vehicleId=map(op.vehicleId);for(const l of Object.values(op.legs??{}))if(l.vehicleId)l.vehicleId=map(l.vehicleId);return op;}
 const positive=(n)=>Number.isFinite(n)&&n>0;
 export function validateProfile(v,e){
  for(const k of ['payloadKg','investmentCOP','lifeMonths','salaryFactor','hoursMonth','plannedKmYear','consumption'])if(!positive(v[k]))throw Error(v.name+' / parámetro inválido: '+k);
  for(const k of ['bodyCOP','soatAnnual','otherFixedMonth'])if(!Number.isFinite(v[k])||v[k]<0)throw Error(v.name+' / parámetro inválido: '+k);
+ if(v.pbvKg!==null&&(!positive(v.pbvKg)||!Number.isFinite(v.operatingTareKg)||v.operatingTareKg<0||v.payloadKg+v.operatingTareKg>v.pbvKg+1e-6))throw Error('Carga útil y tara exceden PBV: '+v.name);
+ if([v.lengthM,v.widthM,v.heightM].some(x=>x>0)&&![v.lengthM,v.widthM,v.heightM].every(x=>x>0))throw Error('Las tres dimensiones deben estar completas o ser cero.');
+ if(v.lengthM>0&&(!(v.volumeM3>0)||v.volumeM3>v.lengthM*v.widthM*v.heightM+1e-6))throw Error('Volumen incompatible con dimensiones.');
  if(!FACTORS[v.terrainGroup]||!['Gasolina','ACPM','Electricidad'].includes(v.energy)||!['km/gal','L/100km','kWh/100km'].includes(v.consumptionUnit)||(v.energy==='Electricidad')!==(v.consumptionUnit==='kWh/100km'))throw Error('Energético incompatible');
  for(const k of ['salaryCOP','gasolineCOPPerGallon','electricCOPPerKWh','chargeEfficiency','movingShare'])if(!positive(e?.[k]))throw Error('Parámetro económico inválido: '+k);
  for(const k of ['transportAidCOP','laborProvision','residual','annualRate','maintenanceFraction','contingency','batteryReserve'])if(!Number.isFinite(e?.[k])||e[k]<0)throw Error('Parámetro económico inválido: '+k);
@@ -60,12 +93,12 @@ export function profileRates(v,t){
 }
 export function fixedHour(v,t){return v.profileVersion===3?profileRates(v,t).fixedHour:t.vehicleTimeCOPPerH*v.costFactor;}
 export function operationalTravel(route,v,count,t,tolls,cold){
- if(cold)throw Error('No existe perfil frigorífico documentado para este vehículo. Selecciona ambiente o configura un perfil compatible.');
+ if(cold&&!v.coldScenario)throw Error('Sin escenario frigorífico compatible.');
  const rates=profileRates(v,t),km=route.distanceKm,h=route.durationMin/60;
  const terrain=route.terrain&&Math.abs(route.terrain.totalKm-km)<1e-5?route.terrain:unknownTerrain(km);
  const energy=energyCost(terrain,v.terrainGroup,rates.consumption,rates.price);
- if(v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
- if(v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
- const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:0,tolls:tolls.perTrip*count};
- return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates};
+ if(count>0&&v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
+ if(count>0&&v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
+ const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:v.coldScenario?h*((cold?v.coldFuelLh/3.785411784*t.dieselCOPPerGallon:0)+v.coldEquipmentCOPH)*count:0,tolls:tolls.perTrip*count};
+ return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates,batteryHighKWh:v.energy==='Electricidad'&&count>0?energy.highCOP/rates.price*t.economy.chargeEfficiency:0};
 }
