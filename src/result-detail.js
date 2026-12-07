@@ -11,7 +11,7 @@ export function nodeCostRows(n,params){
  return rows;
 }
 export function legCostRows(l){
- const labels={fuel:'Combustible',parts:'Partes y mantenimiento',tires:'Llantas',supplies:'Insumos',time:'Tiempo de circulación',cold:'Refrigeración',tolls:'Peajes'};
+ const labels={fuel:'Combustible',parts:l.vehicle.profileVersion===3?'Mantenimiento, desgaste e imprevistos':'Partes y mantenimiento',tires:'Llantas',supplies:'Insumos',time:'Tiempo de circulación',cold:'Refrigeración',tolls:'Peajes'};
  const rows=[];
  for(const [key,name] of Object.entries(labels)){
   rows.push({name,direction:'Ida',cost:l.outbound[key]});

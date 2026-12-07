@@ -61,6 +61,8 @@ try{
   const q=u.searchParams.get('q'),p=places[q];
   return json(route,p?[{lat:String(p[0]),lon:String(p[1]),address:{town:q,state:'Colombia'},display_name:q+', Colombia'}]:[]);
  });
+ await page.route('https://overpass-api.de/**',route=>json(route,{elements:[]}));
+ await page.route('https://api.opentopodata.org/**',route=>json(route,{status:'ERROR'}));
  await page.route('https://router.project-osrm.org/**',route=>{
   const u=new URL(route.request().url()),parts=u.pathname.split('/').at(-1).split(';').map(p=>p.split(',').map(Number));
   const [a,b]=parts,d=Math.hypot(a[0]-b[0],a[1]-b[1])*110000;
@@ -138,11 +140,11 @@ try{
  await autoDetail.locator('summary').click();
  assert.match(await autoDetail.innerText(),/Guayabal/);
  assert.match(await autoDetail.innerText(),/32\.100|32100/);
- assert.match(await autoDetail.innerText(),/Se debe confirmar valor, sentido u otro/);
+ assert.match(await autoDetail.innerText(),/Presupuesto V8 condicionado al paso y sentido/);
  await page.locator('#steps [data-step="3"]').click();
  await page.locator('[data-edit-leg="origin>'+mid+'"]').click();
  await page.locator('.segment-editor details summary').click();
- assert.match(await page.locator('.segment-editor').innerText(),/Se debe confirmar valor, sentido u otro/);
+ assert.match(await page.locator('.segment-editor').innerText(),/Presupuesto V8 condicionado al paso y sentido/);
  await page.locator(tollSelector+'[data-field="category"]').selectOption('III');
  assert.equal(await page.locator(tollSelector+'[data-field="rateCOP"]').inputValue(),'23100');
  assert.equal(await page.locator(tollSelector+'[data-field="enabled"]').isChecked(),true);
