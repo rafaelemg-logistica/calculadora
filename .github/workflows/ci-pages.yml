@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -26,18 +27,54 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Auditar operación completa en Chromium
         run: node tests/browser-smoke.mjs
-  publish:
-    if: github.event_name != 'pull_request'
+  package:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.artifact.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Identificar paquete de esta ejecución
+        id: artifact
+        run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+          name: ${{ steps.artifact.outputs.name }}
+          retention-days: 7
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: package
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
+      - name: Verificar disponibilidad del paquete en la API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: ${{ needs.package.outputs.artifact_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for delay in 0 2 4 8 16 30 30 30; do
+            sleep "$delay"
+            count=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f name="$ARTIFACT_NAME" --jq '[.artifacts[] | select(.expired == false)] | length' || echo 0)
+            if [[ "$count" == "1" ]]; then
+              echo "Paquete disponible: $ARTIFACT_NAME"
+              exit 0
+            fi
+            if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 1 )); then
+              echo "::error::Más de un paquete con nombre $ARTIFACT_NAME."
+              exit 1
+            fi
+            echo "Paquete aún no visible; se reintentará la consulta."
+          done
+          echo "::error::GitHub no confirmó la disponibilidad del paquete $ARTIFACT_NAME."
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.package.outputs.artifact_name }}
