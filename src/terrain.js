@@ -30,10 +30,10 @@ export function segmentsFromSamples(samples,intervals,routeKm,windowM=300){
   right=Math.max(right,i+1);while(right<samples.length-1&&samples[right].sM<mid+windowM/2)right++;
   let g=Number.isFinite(attr.gradePct)?attr.gradePct:null;
   if(g===null&&intervals.slice(left,right).every(x=>x.structure===false)&&samples.slice(left,right+1).every(x=>Number.isFinite(x.elevM))&&samples[right].sM>samples[left].sM)g=100*(samples[right].elevM-samples[left].elevM)/(samples[right].sM-samples[left].sM);
-  return classify({...attr,gradePct:g,km:(b.sM-a.sM)*scale/1000});
+  return classify({...attr,gradePct:g,km:(b.sM-a.sM)*scale/1000,fromM:a.sM,toM:b.sM});
  });
 }
-export function summarize(segments){const km=Object.fromEntries(CLASSES.map(k=>[k,0]));const relief={plano:0,ondulado:0,montana:0,escarpado:0,desconocido:0};let total=0;for(const s of segments){if(!Number.isFinite(s.km)||s.km<0)throw Error('Longitud inválida');const c=classify(s);km[c.costClass]+=s.km;relief[c.relief]+=s.km;total+=s.km;}return {km,relief,totalKm:total,coverage:total?1-km.desconocido/total:1};}
+export function summarize(segments){const km=Object.fromEntries(CLASSES.map(k=>[k,0]));const relief={plano:0,ondulado:0,montana:0,escarpado:0,desconocido:0};let total=0;for(const s of segments){if(!Number.isFinite(s.km)||s.km<0)throw Error('Longitud inválida');const c=classify(s);km[c.costClass]+=s.km;relief[c.relief]+=s.km;total+=s.km;}const surface={pavimentado:0,afirmado:0,desconocido:0},environment={urbano:0,rural:0,desconocido:0};for(const s of segments){surface[surfaceClass(s.surface)]+=s.km;environment[s.urban===true?'urbano':s.urban===false?'rural':'desconocido']+=s.km;}return {km,relief,surface,environment,totalKm:total,coverage:total?1-km.desconocido/total:1};}
 export function unknownTerrain(km){return summarize([{km,urban:null,surface:null,gradePct:null}]);}
 export function energyCost(summary,group,unitsPer100Km,price,mix=MIX){
  const f=FACTORS[group];if(!f||!Number.isFinite(unitsPer100Km)||unitsPer100Km<=0||!Number.isFinite(price)||price<=0)throw Error('Perfil energético inválido');

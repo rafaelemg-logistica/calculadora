@@ -11,7 +11,7 @@ export function serviceCost(id,kg,{hours=24,scenario='base',events=1,parameters=
  const labor=(p.salary*(1+p.provision)+p.aid)/p.hours;
  if(!kg)return {fixed:0,variable:0,cost:0,hours:0};
  let fixed,variable,duration;
- if(PROCESS[id]){const [people,prep,slow,base,fast,kw,water,other,asset,life,yearHours,infra]=PROCESS[id];duration=prep*events+kg/({lento:slow,base,rapido:fast}[scenario]);const equip=asset*((1-p.residual)/life+p.maintenance)/yearHours;fixed=duration*(people*labor+infra*p.infraHour+equip);variable=duration*kw*p.electricity+kg*(water*p.waterM3/1000+other);}
+ if(PROCESS[id]){const [people,prep,slow,base,fast,kw,water,other,asset,life,yearHours,infra]=PROCESS[id];duration=prep*events+kg/({lento:slow,base,rapido:fast}[scenario]);const equip=asset*((1-p.residual)/life+p.maintenance)/yearHours;fixed=duration*(people*labor+infra*p.infraHour+equip);variable=(duration-prep*events)*kw*p.electricity+kg*(water*p.waterM3/1000+other);}
  else if(id==='almacenamiento'||id==='frio'){const cold=id==='frio',asset=cold?82110000:0,capacity=cold?3000:5000,kw=cold?2.5:.2;duration=hours;const days=hours/24,dayFixed=2000000/30+asset*((1-p.residual)/10+p.maintenance)/365+labor;fixed=dayFixed*kg/(capacity*.6)*days;variable=24*kw*p.electricity*kg/(capacity*.6)*days;}
  else if(id==='preenfriamiento'){const cycles=Math.ceil(kg/500);duration=3*cycles;fixed=cycles*(27050.682804068078-15342.96590909091+labor);variable=cycles*3*3.5*p.electricity;}
  else return null;

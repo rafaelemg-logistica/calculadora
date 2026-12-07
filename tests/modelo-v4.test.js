@@ -5,3 +5,6 @@ test('autonomía acumulada flota continua, relevo independiente',()=>{const op=n
 
 import {VEHICLES,configuredVehicle,operationalCapacity,validateProfile,ECONOMY} from '../src/vehicle-model.js';
 test('volumen publicado y frío reducen capacidad; PBV no se supera',()=>{const van=VEHICLES.find(v=>v.id==='VAN_N400'),box={capacityKg:1,tareKg:.1,lengthM:.6,widthM:.4,heightM:.25,maxStack:7};assert.equal(operationalCapacity(box,van).unitsPerVehicle,51);const v=VEHICLES.find(v=>v.id==='L_FHRXL'),c=configuredVehicle(v,'refrigerado');assert.equal(c.payloadKg,v.payloadKg-300);assert.ok(c.volumeM3<v.volumeM3);assert.throws(()=>validateProfile({...v,payloadKg:v.payloadKg+1},ECONOMY),/PBV/);});
+
+import {summarize} from '../src/terrain.js';
+test('clasifica tres dimensiones independientes sin duplicar km económicos',()=>{const r=summarize([{km:5,urban:true,surface:'gravel',gradePct:9},{km:5,urban:false,surface:'asphalt',gradePct:2}]);assert.equal(r.km.urbano,5);assert.equal(r.relief.escarpado,5);assert.equal(r.surface.afirmado,5);assert.equal(r.environment.rural,5);assert.equal(Object.values(r.km).reduce((a,b)=>a+b),10);});

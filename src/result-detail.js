@@ -1,6 +1,6 @@
 // Presentation only. All amounts originate in calculateAgro; no cost equations are replaced.
 export function nodeCostRows(n,params){
- const rows=n.details.map(s=>({name:s.name,inputKg:s.inputKg,outputKg:s.outputKg,hours:s.hours,cost:s.cost}));
+ const rows=n.details.map(s=>({name:s.name+(s.missing?' · sin tarifa estimable':''),inputKg:s.inputKg,outputKg:s.outputKg,hours:s.hours,cost:s.cost}));
  // Always display the four non-service components, including zero amounts.
  rows.push(
   {name:'Cargue del producto',inputKg:null,outputKg:n.loading>0?n.outputKg:null,hours:null,cost:n.loading},
