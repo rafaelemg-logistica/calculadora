@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';import {chromium} from 'playwright';
 import {catalogProducts,recommendations,catalogPackages} from '../src/catalog.js';
+import {VEHICLES} from '../src/vehicle-model.js';
 import {CATALOG_SOURCE_SHA256} from '../src/catalog-data.js';
 const base='http://127.0.0.1:5174/calculadora/';
 const server=spawn('python3',['-m','http.server','5174','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
@@ -30,5 +31,28 @@ try{
  }
  await product.selectOption('generic');assert.ok(await page.locator('[data-op="customProduct"]').isVisible());
  const p=catalogProducts[0];await product.selectOption(p.id);const r=recommendations(p.id,p.defaultState)[0];const edited=r.kg_sugerido/2;await kg.fill(String(edited));await qty.fill('3');await page.reload({waitUntil:'domcontentloaded'});await product.waitFor();assert.equal(Number(await kg.inputValue()),edited);assert.equal(await qty.inputValue(),'3');assert.deepEqual(errors,[]);
- console.log('Catálogo real: productos, estados, alternativas, valores, cantidades y restauración aprobados.');
-}finally{if(browser)await browser.close();server.kill();}
+ // Real master: load a complete saved scenario (the geographic services are blocked).
+ await page.evaluate(()=>{const key='calculadora-agrologistica-v1',op=JSON.parse(localStorage.getItem(key));op.nodes[0].name='Origen';op.nodes[0].lat=4;op.nodes[0].lng=-74;op.nodes[1].name='Destino';op.nodes[1].lat=4.2;op.nodes[1].lng=-74;op.packageCount=300;op.fleetMode='auto';localStorage.setItem(key,JSON.stringify(op));});
+ await page.reload({waitUntil:'domcontentloaded'});await product.waitFor();
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('[data-op="fleetMode"]').waitFor();
+ assert.equal(await page.locator('[data-op="fleetMode"]').inputValue(),'auto');
+ await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración recomendada'));
+ assert.equal(await page.locator('[data-op="vehicleId"]').count(),0);
+ await page.locator('[data-op="fleetMode"]').selectOption('manual');
+ const vehicles=page.locator('[data-op="vehicleId"]');
+ await vehicles.waitFor();
+ assert.equal(await vehicles.locator('option').count(),VEHICLES.length);
+ assert.deepEqual(await vehicles.locator('option').evaluateAll(els=>els.map(e=>e.value)),VEHICLES.map(v=>v.id));
+ assert.doesNotMatch(await vehicles.innerText(),/Electricidad|Foton|Nissan|Hilux/i);
+ const manual=VEHICLES.find(v=>v.id==='C9000_D')??VEHICLES.reduce((a,b)=>b.payloadKg>a.payloadKg?b:a);await vehicles.selectOption(manual.id);
+ await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración personalizada'));
+ await page.locator('#next').click();
+ await page.locator('#result-summary .metric-total').waitFor();
+ assert.ok((await page.locator('#result-breakdown').innerText()).includes(manual.name));
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('[data-op="fleetMode"]').selectOption('auto');
+ await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración recomendada'));
+ assert.deepEqual(errors,[]);
+ console.log('Catálogo real y selección de flota: aprobado.');
+}catch(e){if(browser){const page=browser.contexts()[0]?.pages()[0];if(page)console.error('Panel al fallar:',(await page.locator('#panel').innerText().catch(()=>'' )).slice(0,2000),'Error:',await page.locator('#error').innerText().catch(()=>''));}throw e;}finally{if(browser)await browser.close();server.kill();}

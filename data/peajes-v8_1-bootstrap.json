@@ -1,0 +1,1995 @@
+{
+  "source_sha256": "266e424216a5b6f43acc2a53287c94608ceabc50966b3cbe9bdbf06b887965cd",
+  "tariff_check_fnv": 3179143363,
+  "station_check_fnv": 1178211598,
+  "schemes": {
+    "AMOLADERO": {
+      "C2G": [
+        "II-C2P",
+        "II-C2G"
+      ],
+      "C2P": [
+        "II-C2P",
+        "II-C2G"
+      ],
+      "C2X": [
+        "II-C2P",
+        "II-C2G"
+      ],
+      "C34": [
+        "III"
+      ],
+      "C5": [
+        "IV"
+      ],
+      "C6": [
+        "V"
+      ],
+      "LIG": [
+        "I"
+      ],
+      "MINI": [
+        "I",
+        "II-C2P",
+        "II-C2G"
+      ],
+      "MOTO": []
+    },
+    "EXCLUIDO": {
+      "C2G": [],
+      "C2P": [],
+      "C2X": [],
+      "C34": [],
+      "C5": [],
+      "C6": [],
+      "LIG": [],
+      "MINI": [],
+      "MOTO": []
+    },
+    "KORAN": {
+      "C2G": [
+        "IIIP",
+        "IIIG"
+      ],
+      "C2P": [
+        "IIIP",
+        "IIIG"
+      ],
+      "C2X": [
+        "IIIP",
+        "IIIG"
+      ],
+      "C34": [
+        "IV"
+      ],
+      "C5": [
+        "V"
+      ],
+      "C6": [
+        "VI"
+      ],
+      "LIG": [
+        "I"
+      ],
+      "MINI": [
+        "I",
+        "IIIP",
+        "IIIG"
+      ],
+      "MOTO": []
+    },
+    "NO_DETERMINADO": {
+      "C2G": [],
+      "C2P": [],
+      "C2X": [],
+      "C34": [],
+      "C5": [],
+      "C6": [],
+      "LIG": [],
+      "MINI": [],
+      "MOTO": []
+    },
+    "S5": {
+      "C2G": [
+        "II"
+      ],
+      "C2P": [
+        "II"
+      ],
+      "C2X": [
+        "II"
+      ],
+      "C34": [
+        "III"
+      ],
+      "C5": [
+        "IV"
+      ],
+      "C6": [
+        "V"
+      ],
+      "LIG": [
+        "I"
+      ],
+      "MINI": [
+        "I",
+        "II"
+      ],
+      "MOTO": []
+    },
+    "S7": {
+      "C2G": [
+        "III",
+        "IV"
+      ],
+      "C2P": [
+        "III",
+        "IV"
+      ],
+      "C2X": [
+        "III",
+        "IV"
+      ],
+      "C34": [
+        "V"
+      ],
+      "C5": [
+        "VI"
+      ],
+      "C6": [
+        "VII"
+      ],
+      "LIG": [
+        "I"
+      ],
+      "MINI": [
+        "I",
+        "III",
+        "IV"
+      ],
+      "MOTO": []
+    },
+    "TASAJERA": {
+      "C2G": [
+        "IIB",
+        "IIC"
+      ],
+      "C2P": [
+        "IIB",
+        "IIC"
+      ],
+      "C2X": [
+        "IIB",
+        "IIC"
+      ],
+      "C34": [
+        "III"
+      ],
+      "C5": [
+        "IV"
+      ],
+      "C6": [
+        "V"
+      ],
+      "LIG": [
+        "I"
+      ],
+      "MINI": [
+        "I",
+        "IIB",
+        "IIC"
+      ],
+      "MOTO": []
+    }
+  },
+  "stations": {
+    "departamental-amoladero": {
+      "scheme": "AMOLADERO",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "ani-220-ancon-sur": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ani-180-chaparral": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "cirilo": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "proyecto-el-tigre": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "niquia": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ani-179-rio-grande": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ani-215-arroyo-de-piedra": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "bazurto-manga": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ceballos": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "corralito-de-piedra": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "la-heroica": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "la-estrella": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "quiebra-de-velez": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "supia": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "aranguaney-no-operativo": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "la-nevera-no-operativo": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "tunia-siniestrada": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "uribia": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "el-placer-2": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ani-216-el-contadero": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ani-221-etd-10-850": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "mocoa": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "urcusique": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "la-paz": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "la-renta": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "ani-148-rancho-camacho": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "caimanera": {
+      "scheme": "EXCLUIDO",
+      "policy": "EXCLUIDO_V8",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "EXCLUSION_V8"
+    },
+    "el-koran": {
+      "scheme": "KORAN",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "sajonia": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": "TUNEL_ORIENTE",
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "santa-elena": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "departamental-seminario": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": "TUNEL_ORIENTE",
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "variante-las-palmas": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "los-patios": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "departamental-la-balsa": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "la-cabana": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "nuevo-salto": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "ESQUEMA_ESPECIAL"
+    },
+    "departamental-pacho": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "pubenza": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "ESQUEMA_ESPECIAL"
+    },
+    "san-pedro-la-mesa-anapoima": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "ESQUEMA_ESPECIAL"
+    },
+    "siberia": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "ESQUEMA_ESPECIAL"
+    },
+    "sopo": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "unisabana": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "los-santos": {
+      "scheme": "NO_DETERMINADO",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "SIN_ESQUEMA_SUFICIENTE"
+    },
+    "los-llanos": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "primavera": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "taraza": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "corredor-portuario": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "DESCRIPCIONES_V8"
+    },
+    "galapa": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "sabanagrande": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "bayunca": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "calamar": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-carmen": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "gambote": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "turbaco": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "arcabuco": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-crucero": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "saboya": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "sachica": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "tuta": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-bordo": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "villarica": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-copey": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-loma": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "morrison": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "pailitas": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "platanal": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "valencia": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "albarracin": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "bicentenario": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "caiqueros": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "casablanca": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "chinauta": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "chusaca": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-roble": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-miguel": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "los-garzones-1": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "los-garzones-2": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "altamira": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-juan": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-dificil": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "puente-plato": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "tucunica": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cano": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-placer": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-parada": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "rio-blanco": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "tunel-de-la-linea-quindio": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": "TUNEL_LINEA",
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cerritos-ii": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-clemente": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "aguas-negras": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "curiti": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-picacho": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-gomez": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "lebrija": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "los-curos": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "oiba": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 225,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "rionegro": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "zambito": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-esperanza": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "las-flores": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 45,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cocora": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "gualanday": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "tunel-de-la-linea-tolima": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": "TUNEL_LINEA",
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "betania": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "cencar": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cerrito": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "ciat": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "estambul": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-uribe": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "loboguerrero": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "mediacanoa": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "paso-de-la-torre": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "rozo": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "rio-frio": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "toro": {
+      "scheme": "S5",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "aburra": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "amaga": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cabildo": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cisneros": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cocorna": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "ani-116-fragua": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "fuemia": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "guarne": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 90,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "las-palmas": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 270,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "mutata": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "pajarito": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "pandequeso": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "pintada": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "puerto-berrio": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "santa-isabel": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "supia-autopista-conexion-pacifico-3": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "trapiche": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "vegachi": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "zaragoza": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "galapa-02": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "juan-mina": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "papiros": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 90,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "puerto-colombia": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "marahuaco": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "pasacaballos": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "puerto-triunfo": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "ani-125-san-luis-de-gaceno": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "acapulco": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "guaico": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "irra": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "pavas-trinidad-i": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-bernardo-trinidad-ll": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "santagueda": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "tarapaca-i": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-pedro-barranca-de-upia-monterrey": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "villalobos": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "rincon-hondo": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-diego": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "andes": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "boqueron-i": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "boqueron-ii": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "brisas": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cambao": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-corzo": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "fusca": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "guataqui": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "guayabal": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "DESCRIPCIONES_V8"
+    },
+    "jalisco": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "DESCRIPCIONES_V8"
+    },
+    "la-tebaida": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "macheta": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "mondonedo": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": "MONDONEDO_RAMAL",
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "naranjal": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "ramal": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": "MONDONEDO_RAMAL",
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "rio-bogota": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "carimagua": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "cedros": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-apartada": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "manguitos": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "mata-de-cana": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 0,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "purgatorio": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-carlos": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-pata": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "laberinto": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "los-cauchos": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "neiva": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "alto-pino": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "el-ebanal": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "paraguachon": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "neguanje": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "casetabla": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 90,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "iraca": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-libertad": {
+      "scheme": "S7",
+      "policy": "SIN_VALOR_ESTIMABLE",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 90,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "ocoa": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "pipiral": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 270,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "puente-amarillo": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "veracruz": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "yucao": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 90,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "los-acacios": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "ani-144-pamplonita": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "circasia": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "tarapaca-ii": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "la-lizama": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "san-onofre": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "alvarado": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "armero": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "DESCONOCIDO",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "chicoral": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "flandes": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "honda": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "corozal": {
+      "scheme": "S7",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "BIDIRECCIONAL",
+      "bearing": null,
+      "group": null,
+      "evidence": "INFERIDO_POR_CATEGORIAS"
+    },
+    "laureano-gomez": {
+      "scheme": "TASAJERA",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    },
+    "tasajera": {
+      "scheme": "TASAJERA",
+      "policy": "PRESUPUESTO_CONDICIONADO",
+      "directionType": "UNIDIRECCIONAL_INDICADO",
+      "bearing": 180,
+      "group": null,
+      "evidence": "DOCUMENTADO"
+    }
+  },
+  "extra": [
+    [
+      "proyecto-el-tigre",
+      "El Tigre (propuesto)",
+      "ANTIOQUIA",
+      null,
+      null,
+      null,
+      "OCULTO",
+      null,
+      "Proyectado; unificación Río Grande–Chaparral",
+      "EXCLUIR hasta confirmación de entrada en servicio"
+    ],
+    [
+      "supia",
+      "Supía",
+      "CALDAS",
+      null,
+      5.39159787600005,
+      -75.599995129,
+      "OCULTO",
+      "Ambos sentidos de circulación",
+      "Histórico trasladado",
+      "EXCLUIR provisionalmente"
+    ],
+    [
+      "la-nevera-no-operativo",
+      "La Nevera No Operativo",
+      "CASANARE",
+      null,
+      5.52491058900006,
+      -72.206138266,
+      "OCULTO",
+      "Bidireccional",
+      "Histórico/no operativo o suspendido según V4; validar",
+      "EXCLUIR provisionalmente"
+    ],
+    [
+      "tunia-siniestrada",
+      "Tunia Siniestrada",
+      "CAUCA",
+      null,
+      2.70169011300004,
+      -76.536811321,
+      "OCULTO",
+      "Sur – Norte // Norte – Sur",
+      "Histórico/no operativo o suspendido según V4; validar",
+      "EXCLUIR provisionalmente"
+    ],
+    [
+      "departamental-la-balsa",
+      "La Balsa",
+      "CUNDINAMARCA",
+      null,
+      5.32704,
+      -73.75082,
+      "ALERTA",
+      null,
+      "Operación programada y respaldada por ICCU",
+      null
+    ],
+    [
+      "departamental-pacho",
+      "Pacho",
+      "CUNDINAMARCA",
+      null,
+      5.08889,
+      -74.08121,
+      "ALERTA",
+      null,
+      "Operación programada y respaldada por ICCU",
+      null
+    ],
+    [
+      "uribia",
+      "Uribia",
+      "LA GUAJIRA",
+      null,
+      11.606513783,
+      -72.321876241,
+      "OCULTO",
+      null,
+      "Antigua caseta según noticia de febrero 2026; cobro no acreditado",
+      null
+    ],
+    [
+      "el-placer-2",
+      "EL PLACER 2",
+      "NARIÑO",
+      null,
+      1.08728410200007,
+      -77.408655204,
+      "OCULTO",
+      "Aplica en ambos sentidos de circulación",
+      "Histórico/no operativo o suspendido según V4; validar",
+      "EXCLUIR provisionalmente"
+    ],
+    [
+      "ani-216-el-contadero",
+      "El Contadero",
+      "NARIÑO",
+      "Contadero",
+      0.93351,
+      -77.5132,
+      "OCULTO",
+      null,
+      "Histórico/no operativo o suspendido según V4; validar",
+      "EXCLUIR provisionalmente"
+    ],
+    [
+      "mocoa",
+      "Mocoa",
+      "PUTUMAYO",
+      null,
+      null,
+      null,
+      "OCULTO",
+      "Bidireccional previsto (no operativo confirmado)",
+      "Proyectado; no se encontró puesta en operación",
+      "EXCLUIR hasta confirmación"
+    ],
+    [
+      "urcusique",
+      "Urcusique",
+      "PUTUMAYO",
+      null,
+      null,
+      null,
+      "OCULTO",
+      "Bidireccional previsto (no operativo confirmado)",
+      "Proyectado; no se encontró puesta en operación",
+      "EXCLUIR hasta confirmación"
+    ]
+  ],
+  "coordinateCorrections": {
+    "ani-125-san-luis-de-gaceno": [
+      -73.08349,
+      4.82547
+    ],
+    "departamental-amoladero": [
+      -73.744,
+      4.8514
+    ],
+    "laberinto": [
+      -75.50166,
+      2.5432
+    ],
+    "villalobos": [
+      -76.28483,
+      1.61477
+    ]
+  }
+}

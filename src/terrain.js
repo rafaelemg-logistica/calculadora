@@ -1,8 +1,9 @@
+import {TRANSPORT_MASTER} from './transport-data.js';
 // Clasificador puro. Datos faltantes no se convierten en terreno plano.
 // SINC: 3, 6 y 8%; factores de consumo ANDI 2018 / UPME 2020 y supuestos V2.
 export const CLASSES=['plano','ondulado','montana','urbano','afirmado','desconocido'];
-export const MIX={plano:.5,ondulado:.25,montana:.15,urbano:.1,afirmado:0};
-export const FACTORS={LIV:{plano:1,ondulado:1.15,montana:1.35,urbano:1.2,afirmado:1.3},RIG:{plano:1,ondulado:12.7/10.01,montana:12.7/7.81,urbano:1.2,afirmado:1.35},T2:{plano:1,ondulado:8.76/6.76,montana:8.76/5.07,urbano:1.2,afirmado:1.35},T3:{plano:1,ondulado:6.64/4.92,montana:6.64/3.34,urbano:1.2,afirmado:1.35}};
+export const MIX=TRANSPORT_MASTER?.Mezcla_terreno??{plano:.5,ondulado:.25,montana:.15,urbano:.1,afirmado:0};
+export const FACTORS=TRANSPORT_MASTER?Object.fromEntries(Object.entries(TRANSPORT_MASTER.Terreno).map(([k,v])=>[k,Object.fromEntries(TRANSPORT_MASTER.terrain_keys.map((t,i)=>[t,v[i]]))])):{LIV:{plano:1,ondulado:1.15,montana:1.35,urbano:1.2,afirmado:1.3},RIG:{plano:1,ondulado:12.7/10.01,montana:12.7/7.81,urbano:1.2,afirmado:1.35},T2:{plano:1,ondulado:8.76/6.76,montana:8.76/5.07,urbano:1.2,afirmado:1.35},T3:{plano:1,ondulado:6.64/4.92,montana:6.64/3.34,urbano:1.2,afirmado:1.35}};
 const rad=x=>x*Math.PI/180;
 export function haversineM(a,b){const h=Math.sin(rad(b[0]-a[0])/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(rad(b[1]-a[1])/2)**2;return 6371008.8*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));}
 export function sampleRoute(coords,stepM=100){

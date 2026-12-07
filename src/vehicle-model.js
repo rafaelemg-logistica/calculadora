@@ -1,3 +1,4 @@
+import {TRANSPORT_MASTER} from './transport-data.js';
 import {mergePackages} from './catalog.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {SERVICE_DEFAULTS} from './service-model.js';
@@ -44,9 +45,9 @@ export const BODIES={
 // V0.7 Frio: CAMION, 4.8M equipo + 15M adecuación incremental; 2772 COP/h fijo, .25 gal/h.
 // 300 kg y pérdida interior .10m por cara: hipótesis de planeación, no instalación certificada.
 // Se limita a perfiles de camión liviano; no extrapolar a articulados ni van.
-export const COLD_IDS=['L_FHRXL','L_FKR','L_FPR','L_DPR','L_FQR'];
+export const COLD_IDS=TRANSPORT_MASTER?TRANSPORT_MASTER.Vehiculos.filter(v=>v.activo&&v.grupo_terreno_id==='RIG'&&v.ejes===2&&v.clase_peaje!=='C2G').map(v=>v.vehiculo_id):['L_FHRXL','L_FKR','L_FPR','L_DPR','L_FQR'];
 export function bodyDefaults(v){const [l,w,h,vol,source]=BODIES[v.id];return {...v,lengthM:l,widthM:w,heightM:h,volumeM3:vol??l*w*h,volumeUnverified:true,bodySource:source,coldCapable:COLD_IDS.includes(v.id),coldFuelLh:COLD_IDS.includes(v.id)? .25*3.785411784:0,coldEquipmentCOPH:COLD_IDS.includes(v.id)?2772:0,operatingTareKg:v.pbvKg===null?null:v.pbvKg-v.payloadKg,bodyVersion:4};}
-export function configuredVehicle(v,preservation){if(preservation!=='refrigerado')return v;if(!v.coldCapable||!COLD_IDS.includes(v.id))throw Error('Sin escenario frigorífico compatible para este perfil.');const l=v.lengthM-.2,w=v.widthM-.2,h=v.heightM-.2,payloadKg=v.payloadKg-300;if(Math.min(l,w,h,payloadKg)<=0)throw Error('Carrocería refrigerada sin capacidad útil.');return {...v,lengthM:l,widthM:w,heightM:h,payloadKg,volumeM3:Math.min(v.volumeM3,l*w*h),operatingTareKg:v.operatingTareKg+300,coldScenario:true};}
+export function configuredVehicle(v,preservation){if(preservation!=='refrigerado')return v;if(!v.coldCapable||!COLD_IDS.includes(v.id))throw Error('Sin escenario frigorífico compatible para este perfil.');const l=v.lengthM-.2,w=v.widthM-.2,h=v.heightM-.2,payloadKg=v.payloadKg-300;if(Math.min(l,w,h,payloadKg)<=0)throw Error('Carrocería refrigerada sin capacidad útil.');return {...v,lengthM:l,widthM:w,heightM:h,payloadKg,volumeM3:Math.min(v.volumeM3,l*w*h*(v.volumeFactor??1)),operatingTareKg:v.operatingTareKg+300,coldScenario:true};}
 export function operationalCapacity(box,v){
  const weight=Math.floor(v.payloadKg/(box.capacityKg+box.tareKg)),vol=box.lengthM*box.widthM*box.heightM;
  const volume=v.volumeM3>0?Math.floor(v.volumeM3/vol):Infinity;
@@ -54,16 +55,39 @@ export function operationalCapacity(box,v){
  return {unitsPerVehicle:Math.min(weight,volume)};
 }
 
-export const VEHICLES=rows.map(([id,family,reference,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass])=>({
+const LEGACY_VEHICLES=rows.map(([id,family,reference,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass])=>({
  id,family,reference,name:family+' · '+reference+' · '+energy,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass,
  tollCategory:({MOTO:'I',LIG:'I',MINI:'I',C2P:'III',C2X:'IV',C2G:'IV',C34:'V',C5:'VI',C6:'VII'})[tollClass],
  volumeM3:0,lengthM:0,widthM:0,heightM:0,volumeUnverified:true,costFactor:1,coldCapable:false,coldFuelLh:0,coldEquipmentCOPH:0,batteryKWh:id==='MINI_EW'?42:0,profileVersion:3,
  consumptionEvidence:id==='MOTO_CAR'||id==='MINI_1600'?'Supuesto':energy==='Electricidad'?'Catálogo nominal':terrainGroup==='LIV'?'Proxy UPME histórico':'UPME línea base 2024; proxy por configuración'
 })).map(bodyDefaults);
-export const ECONOMY={salaryCOP:1750905,transportAidCOP:249095,laborProvision:.4,residual:.15,annualRate:.08,maintenanceFraction:.05,contingency:.075,movingShare:.8,gasolineCOPPerGallon:16331,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2};
-export function operationalParameters(old){const p=old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy?structuredClone(old):{...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};p.vehicles=p.vehicles.map(v=>v.bodyVersion===4?v:{...bodyDefaults(v),...(v.volumeM3>0?{volumeM3:v.volumeM3,lengthM:v.lengthM,widthM:v.widthM,heightM:v.heightM,bodySource:'Configuración previa del usuario'}:{})});p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return mergePackages(p);}
+const LEGACY_ECONOMY={salaryCOP:1750905,transportAidCOP:249095,laborProvision:.4,residual:.15,annualRate:.08,maintenanceFraction:.05,contingency:.075,movingShare:.8,gasolineCOPPerGallon:16331,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2};
+export const MASTER_ACTIVE=Boolean(TRANSPORT_MASTER);
+export const MASTER_VERSION=TRANSPORT_MASTER?TRANSPORT_MASTER.source_sha256+':'+TRANSPORT_MASTER.toll_sha256:null;
+const E=TRANSPORT_MASTER?.Economia;
+export const ECONOMY=E?{salaryCOP:E.SALARIO,transportAidCOP:E.AUXILIO,laborProvision:E.PROVISION,residual:E.RESIDUAL_VEH,annualRate:E.TASA_REAL,maintenanceFraction:E.MANT_VEH,contingency:E.IMPREVISTOS,movingShare:E.FRACC_MOV,gasolineCOPPerGallon:E.GASOLINA,gasolineExtraCOPPerGallon:E.GASOLINA_EXTRA,litersPerGallon:E.L_GAL,volumeFactor:E.FACT_VOL,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2}:LEGACY_ECONOMY;
+function masterVehicles(m){
+ const rend=new Map(m.Rendimiento.map(r=>[r.vehiculo_id,r])),util=new Map(m.Utilizacion.map(r=>[r.vehiculo_id,r]));
+ return m.Vehiculos.filter(x=>x.activo).map(x=>{
+  const r=rend.get(x.vehiculo_id),u=util.get(x.vehiculo_id),cold=COLD_IDS.includes(x.vehiculo_id);
+  return {id:x.vehiculo_id,name:x.nombre+' · '+(x.energetico_id==='ACPM'?'ACPM':'Gasolina'),family:x.familia,reference:'',energy:x.energetico_id==='ACPM'?'ACPM':'Gasolina',energyPriceId:x.precio_energia_id,terrainGroup:x.grupo_terreno_id,axles:x.ejes,pbvKg:x.pbv_kg,payloadKg:x.carga_util_kg,operatingTareKg:x.pbv_kg===null?null:x.pbv_kg-x.carga_operativa_ref_kg,lengthM:x.largo_util_m,widthM:x.ancho_util_m,heightM:x.alto_util_m,volumeM3:x.largo_util_m*x.ancho_util_m*x.alto_util_m*E.FACT_VOL,volumeFactor:E.FACT_VOL,volumeUnverified:true,bodySource:'Dimensiones sugeridas · '+x.fuente_dimensiones_id,consumptionEvidence:r.evidencia+' · '+r.fuente_id,consumption:r.consumo_ref,consumptionUnit:r.unidad_consumo,investmentCOP:u.inversion_chasis_cop,bodyCOP:u.inversion_carroceria_cop,lifeMonths:u.vida_meses,salaryFactor:u.factor_salarial,soatAnnual:u.soat_anual_cop,hoursMonth:u.horas_utiles_mes,plannedKmYear:u.km_plan_anual,speedRef:u.velocidad_ref_kmh,otherFixedMonth:u.otros_fijos_mes_cop,tollClass:x.clase_peaje,tollCategory:({MOTO:'I',LIG:'I',MINI:'I',C2P:'III',C2X:'IV',C2G:'IV',C34:'V',C5:'VI',C6:'VII'})[x.clase_peaje]??'I',maxDistanceKm:x.distancia_max_km,allowsTolls:Boolean(x.permite_peajes),coldCapable:cold,coldFuelLh:cold?.25*E.L_GAL:0,coldEquipmentCOPH:cold?2772:0,costFactor:1,profileVersion:3,bodyVersion:4,batteryKWh:0,master:true};
+ });
+}
+export const VEHICLES=TRANSPORT_MASTER?masterVehicles(TRANSPORT_MASTER):LEGACY_VEHICLES;
+export function operationalParameters(old){
+ if(MASTER_ACTIVE){
+  const p=structuredClone(old);
+  if(p.transportMasterVersion!==MASTER_VERSION||!p.vehicles?.every(v=>v.master)||p.vehicles.length!==VEHICLES.length||!VEHICLES.every(v=>p.vehicles.some(x=>x.id===v.id))){
+   p.vehicles=structuredClone(VEHICLES);p.transport={...p.transport,economy:{...ECONOMY},dieselCOPPerGallon:E.ACPM,serviceFixedCOP:0};p.transportMasterVersion=MASTER_VERSION;
+  }
+  p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return mergePackages(p);
+ }
+ const p=old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy?structuredClone(old):{...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};
+ p.vehicles=p.vehicles.map(v=>v.bodyVersion===4?v:{...bodyDefaults(v),...(v.volumeM3>0?{volumeM3:v.volumeM3,lengthM:v.lengthM,widthM:v.widthM,heightM:v.heightM,bodySource:'Configuración previa del usuario'}:{})});p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return mergePackages(p);
+}
 const legacyMap={LIV:'L_FKR',C2:'S_C2',C3:'S_C3',TRACTO:'S_3S2'};
-export function migrateOperational(op){const old=op.parameters;op.parameters=operationalParameters(old);const ids=new Set(op.parameters.vehicles.map(v=>v.id));const map=id=>ids.has(id)?id:legacyMap[id]??'S_C2';op.vehicleId=map(op.vehicleId);for(const l of Object.values(op.legs??{}))if(l.vehicleId)l.vehicleId=map(l.vehicleId);return op;}
+const masterMap={MOTO_CAR:'V0400_G',VAN_N400:'V0500_G',VAN_KANGOO:'V0500_G',PICK_SR:'P0500_G',PICK_SRV:'P0300_D',MINI_1600:'M1000_G',L_FHRXL:'C1500_D',L_FKR:'C2500_D',L_FPR:'C4000_D',L_DPR:'C4500_D',L_FQR:'C5000_D',S_C2:'C9000_D',S_C3:'C16000_D',S_2S2:'A18000_D',S_2S3:'A24000_D',S_3S2:'A30000_D',S_3S3:'A34000_D'};
+export function migrateOperational(op){op.parameters=operationalParameters(op.parameters);const ids=new Set(op.parameters.vehicles.map(v=>v.id));const map=id=>{if(ids.has(id))return id;let k=legacyMap[id]??id;if(MASTER_ACTIVE)k=masterMap[k]??k;return ids.has(k)?k:op.parameters.vehicles[0].id;};op.vehicleId=map(op.vehicleId);for(const l of Object.values(op.legs??{}))if(l.vehicleId)l.vehicleId=map(l.vehicleId);if(MASTER_ACTIVE)op.fleetMode??='auto';return op;}
 const positive=(n)=>Number.isFinite(n)&&n>0;
 export function validateProfile(v,e){
  for(const k of ['payloadKg','investmentCOP','lifeMonths','salaryFactor','hoursMonth','plannedKmYear','consumption'])if(!positive(v[k]))throw Error(v.name+' / parámetro inválido: '+k);
@@ -84,11 +108,11 @@ export function profileRates(v,t){
  const labor=salary*(1+e.laborProvision)+(v.salaryFactor<=2?e.transportAidCOP:0);
  // V2 ya incluye otros fijos explícitos por perfil; no sumar además la reserva del 2%.
  const fixedMonth=capital+labor+v.soatAnnual/12+v.otherFixedMonth;
- const speed=v.terrainGroup==='LIV'?25:v.terrainGroup==='RIG'?35:40;
+ const speed=v.speedRef??(v.terrainGroup==='LIV'?25:v.terrainGroup==='RIG'?35:40);
  const kmYear=Math.min(v.plannedKmYear,12*v.hoursMonth*e.movingShare*speed);
  const wear=investment*e.maintenanceFraction*(1+e.contingency)/kmYear;
- const consumption=v.consumptionUnit==='km/gal'?100/v.consumption:v.consumptionUnit==='L/100km'?v.consumption/3.785411784:v.consumption/e.chargeEfficiency;
- const price=v.energy==='Gasolina'?e.gasolineCOPPerGallon:v.energy==='ACPM'?t.dieselCOPPerGallon:e.electricCOPPerKWh;
+ const consumption=v.consumptionUnit==='km/gal'?100/v.consumption:v.consumptionUnit==='L/100km'?v.consumption/(e.litersPerGallon??3.785411784):v.consumption/e.chargeEfficiency;
+ const price=v.energy==='Gasolina'?(v.energyPriceId==='GASOLINA_EXTRA'?e.gasolineExtraCOPPerGallon:e.gasolineCOPPerGallon):v.energy==='ACPM'?t.dieselCOPPerGallon:e.electricCOPPerKWh;
  if(!positive(price))throw Error('Precio energético inválido');
  return {capital,labor,fixedMonth,fixedHour:fixedMonth/v.hoursMonth,wear,kmYear,consumption,price};
 }
@@ -99,7 +123,7 @@ export function operationalTravel(route,v,count,t,tolls,cold){
  const terrain=route.terrain&&Math.abs(route.terrain.totalKm-km)<1e-5?route.terrain:unknownTerrain(km);
  const energy=energyCost(terrain,v.terrainGroup,rates.consumption,rates.price);
  if(count>0&&v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
- if(count>0&&v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
- const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:v.coldScenario?h*((cold?v.coldFuelLh/3.785411784*t.dieselCOPPerGallon:0)+v.coldEquipmentCOPH)*count:0,tolls:tolls.perTrip*count};
+ if(count>0&&((v.maxDistanceKm!=null&&km>v.maxDistanceKm)||v.allowsTolls===false&&(tolls.perTrip>0||tolls.entries?.some(x=>x.enabled))||!v.master&&v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled))))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
+ const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:v.coldScenario?h*((cold?v.coldFuelLh/(t.economy.litersPerGallon??3.785411784)*t.dieselCOPPerGallon:0)+v.coldEquipmentCOPH)*count:0,tolls:tolls.perTrip*count};
  return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates,batteryHighKWh:v.energy==='Electricidad'&&count>0?energy.highCOP/rates.price*t.economy.chargeEfficiency:0};
 }
