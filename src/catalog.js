@@ -23,10 +23,10 @@ export function suggestPackaging(op,{resetState=false,chooseId=null}={}){
  op.packagingId=id;const limit=catalogLimits(op,box).capacityKg;op.packageKg=Math.min(limit,r?.kg_sugerido??limit);return op;
 }
 export function catalogLimits(op,box){const recs=recommendations(op.product,op.ripeness),r=recs.find(x=>x.empaque_id===box.id);
- if(!recs.length)return {...box};
- // Unlisted alternatives have no compatibility evidence. Do not infer larger safe loading.
- const ceiling=r?.kg_max_recomendado??Math.max(...recs.map(x=>x.kg_max_recomendado));
- return {...box,capacityKg:Math.min(box.capacityKg,ceiling),maxStack:Math.min(box.maxStack,r?.max_apilamiento??box.maxStack)};
+ // Si no existe relación técnica, conservar la capacidad y el apilamiento propios del empaque.
+ // La interfaz señala explícitamente que es un escenario no recomendado.
+ if(!r)return {...box};
+ return {...box,capacityKg:Math.min(box.capacityKg,r.kg_max_recomendado),maxStack:Math.min(box.maxStack,r.max_apilamiento)};
 }
 
 // Selección inicial de la interfaz; las prioridades y el estado provienen del maestro.

@@ -1,3 +1,4 @@
+import {catalogPackages} from '../src/catalog.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -54,7 +55,8 @@ test('Flotas independientes: disposición por tramo y empaques separados',()=>{
  assert.ok(r.legs.every(x=>x.fixed>0));
 });
 test('Mango maduro respeta 10 kg, producto genérico usa capacidad propia',()=>{
- const {op}=model();op.ripeness='maduro';assert.equal(effectivePackaging(op).capacityKg,10);
+ const {op}=model();op.ripeness='maduro';assert.equal(effectivePackaging(op).capacityKg,20); // canastilla mediana no recomendada
+ op.parameters.packaging.push(structuredClone(catalogPackages.find(x=>x.id==='canastilla_baja')));op.packagingId='canastilla_baja';assert.equal(effectivePackaging(op).capacityKg,10);
  op.product='generic';op.customProduct='Papa';assert.equal(effectivePackaging(op).capacityKg,20);
 });
 test('Peajes manuales por tramo se multiplican por flota',()=>{
@@ -100,7 +102,7 @@ test('Peso unitario y número de unidades son entradas obligatorias y válidas',
  const {op,routes}=model();op.packageKg=21;assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
  op.packageKg=15;op.packageCount=1.5;assert.throws(()=>calculateAgro(op,routes),/entero/);
  op.packageCount=0;assert.throws(()=>calculateAgro(op,routes),/rango/);
- op.packageCount=2;op.ripeness='maduro';assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
+ op.packageCount=2;op.ripeness='maduro';op.parameters.packaging.push(structuredClone(catalogPackages.find(x=>x.id==='canastilla_baja')));op.packagingId='canastilla_baja';assert.throws(()=>calculateAgro(op,routes),/Peso neto por unidad/);
 });
 test('Migración de operaciones antiguas conserva masa y número de empaques estimado',()=>{
  const {op}=model();delete op.packageKg;delete op.packageCount;op.quantity=5501;

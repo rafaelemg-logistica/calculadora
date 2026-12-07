@@ -4,7 +4,7 @@ import {compileProfileMatrix} from './profile-tolls.js';
 import {newResourceService,hasResource} from './service-model.js';
 import {operationalParameters,migrateOperational,profileRates} from './vehicle-model.js';
 import {enrichRoute} from './terrain-provider.js';
-import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,validateOperation,calculateAgro} from './agro-engine.js?v=13';
+import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,migrateCatalogProduct,validateOperation,calculateAgro} from './agro-engine.js?v=13';
 import {defaults,validateParameters} from './config.js';
 import {nodeCostRows,roundedCostRows,legCostRows} from './result-detail.js?v=12';
 import {hasPoint,fetchRoadAlternatives,lineFallback} from './routing.js';
@@ -23,7 +23,7 @@ try{
    const saved=JSON.parse(raw);
    if(!saved||!Array.isArray(saved.nodes)||saved.nodes.length<2||!saved.parameters)throw Error('Formato de operación no válido');
    const defaults=newOperation();
-   const migrated=migrateOperational({...defaults,...migrateDispatch({...saved}),legs:saved.legs??{}});
+   const migrated=migrateOperational({...defaults,...migrateDispatch(migrateCatalogProduct({...saved})),legs:saved.legs??{}});
    validateParameters(migrated.parameters);
    if(!migrated.parameters.packaging.some(p=>p.id===migrated.packagingId)||!PRODUCTS.some(p=>p.id===migrated.product)||!migrated.nodes.every(n=>n&&typeof n.id==='string'&&Array.isArray(n.services)&&n.services.every(s=>s&&serviceById(s.id))))throw Error('Operación guardada incompatible');
    op=migrated;
@@ -71,7 +71,7 @@ function updateDispatchSummary(){
 function productPanel(){
  const box=effectivePackaging(op),prod=catalogProduct(op.product),recs=recommendations(op.product,op.ripeness),rel=relationFor(op),suggested=recs[0];
  const byId=new Map(op.parameters.packaging.map(x=>[x.id,x]));
- const options=[...recs.filter(r=>byId.has(r.empaque_id)).map(r=>[r.empaque_id,byId.get(r.empaque_id).name+(r.prioridad===1?' · Sugerido':'')]),...op.parameters.packaging.filter(x=>!recs.some(r=>r.empaque_id===x.id)).map(x=>[x.id,x.name+(prod?' · Sin recomendación':'')])];
+ const options=[...recs.filter(r=>byId.has(r.empaque_id)).map(r=>[r.empaque_id,byId.get(r.empaque_id).name+(r.prioridad===1?' · Sugerido':'')]),...op.parameters.packaging.filter(x=>!recs.some(r=>r.empaque_id===x.id)).map(x=>[x.id,x.name+(prod?' · No recomendado':'')])];
  const stateLabels={verde:'Verde maduro',pinton:'Pintón',maduro:'Maduro o pequeño',general:'General'};
  const safeLink=(u,title)=>typeof u==='string'&&/^https?:\/\//.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(title)+'</a>':'';
  return '<h2>¿Qué producto vas a transportar?</h2><p>Te sugerimos un empaque y su peso. Puedes cambiar los datos antes de indicar cuántas unidades enviarás.</p>'+
@@ -80,15 +80,13 @@ function productPanel(){
  (prod?.states.length>1?select('Estado del producto','ripeness',prod.states.includes(op.ripeness)?op.ripeness:prod.defaultState,prod.states.map(s=>[s,stateLabels[s]??s])):'')+
  (suggested?'<div class="note"><strong>Empaque sugerido: '+esc(byId.get(suggested.empaque_id)?.name??'')+'</strong><small>'+esc(suggested.kg_sugerido)+' kg netos por unidad · '+esc(suggested.notas)+'</small><button type="button" data-suggest-package>Restablecer sugerencia</button></div>':'<div class="note">Producto aún sin recomendación técnica en el maestro; el empaque inicial es un escenario editable.</div>')+
  select('1. Tipo de empaque','packagingId',op.packagingId,options)+
- (prod&&!rel?'<div class="note" role="status">Esta combinación no tiene recomendación técnica documentada. El cálculo es un escenario, no una validación de compatibilidad.</div>':'')+
+ (prod&&!rel?'<div class="note" role="status">Este empaque no se recomienda para este producto; sin embargo, se realizará el cálculo como un escenario.</div>':'')+
  '<div class="fields">'+
  number('2. Kilos de producto por empaque','packageKg',op.packageKg,.001,box.capacityKg)+
  number('3. ¿Cuántos empaques vas a enviar?','packageCount',op.packageCount,1,10000000,1)+'</div>'+
- '<small>Máximo de referencia: '+fmt(box.capacityKg,3)+' kg/unidad · Tara: '+fmt(box.tareKg,3)+' kg · Medidas: '+fmt(box.lengthM*100,1)+' × '+fmt(box.widthM*100,1)+' × '+fmt(box.heightM*100,1)+' cm · Apilamiento: '+fmt(box.maxStack,0)+' · Compra: '+cop(box.purchaseCOP)+'/unidad. Los parámetros pueden editarse en Avanzados.</small>'+
- '<small>'+esc(box.physicalEvidence??'')+' · '+esc(box.priceEvidence??'')+' '+safeLink(box.reference,'Ficha técnica')+' '+safeLink(box.priceSource,'Precio de referencia')+'</small>'+
  '<div class="note" id="dispatch-summary" aria-live="polite">'+dispatchSummary()+'</div>'+
  check('El precio del producto ya incluye el empaque','packagingIncluded',op.packagingIncluded)+
- '<div class="note">'+esc(rel?.notas??prod?.notes??'Puedes ajustar el peso y tamaño del empaque en Parámetros avanzados.')+' '+safeLink(rel?.fuente_url??prod?.source,'Recomendación técnica')+'</div>'+
+ (rel?'<div class="note">'+esc(rel.notas??'')+' '+safeLink(rel.fuente_url,'Recomendación técnica')+'</div>':'')+
  '<small>Indica la cantidad antes de preparar el producto en origen. Si agregas o retiras producto en el camino, se estima de nuevo el número de empaques.</small>';
 }
 function nodesPanel(){

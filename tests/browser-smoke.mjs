@@ -237,10 +237,11 @@ try{
  await recovery.route('https://**',route=>route.abort());
  if(sitePrefix!=='/')await recovery.route('**'+sitePrefix+'src/*.js*',route=>route.abort());
  await recovery.goto(baseURL,{waitUntil:'domcontentloaded'});
- await recovery.locator('[data-op="product"]').selectOption('mora');
+ await recovery.locator('[data-op="product"]').selectOption('generic');
+ await recovery.locator('[data-op="customProduct"]').fill('Mora de Castilla');
  await recovery.locator('[data-op="packageKg"]').fill('10');
  await recovery.locator('[data-op="packageCount"]').fill('10');
- assert.equal(await recovery.locator('[data-op="product"]').inputValue(),'mora');
+ assert.equal(await recovery.locator('[data-op="product"]').inputValue(),'generic');
  assert.ok(await recovery.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('calculadora-agrologistica-v1-respaldo-'))));
  await recovery.close();
  console.log('Chromium: logo, nodos, reordenamiento, servicios, alternativas, costos, parámetros y vista móvil aprobados.');

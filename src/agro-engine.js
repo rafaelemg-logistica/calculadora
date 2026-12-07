@@ -9,9 +9,17 @@ import {matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CONFIRMATION} from '
 export const KEY='calculadora-agrologistica-v1';
 export const PRODUCTS=[
  ...catalogProducts,
- ...[['aguacate','Aguacate'],['mora','Mora de Castilla'],['tomate','Tomate'],['arracacha','Arracacha'],['cebolla','Cebolla'],['citricos','Cítricos'],['yuca','Yuca'],['hortalizas','Hortalizas']].filter(([id])=>!catalogProduct(id)).map(([id,name])=>({id,name,reference:'Producto de escenario; empaque y pérdidas definidos por el usuario',rejectPct:0})),
- {id:'generic',name:'Otro producto agropecuario',reference:'Parámetros definidos por el usuario',packagingKg:20,rejectPct:0}
+ {id:'generic',name:'Otro producto',reference:'Parámetros definidos por el usuario',packagingKg:20,rejectPct:0}
 ];
+// Los nombres históricos solo se utilizan para conservar operaciones guardadas, no para generar opciones.
+const historicalNames={aguacate:'Aguacate',mora:'Mora de Castilla',tomate:'Tomate',arracacha:'Arracacha',cebolla:'Cebolla',citricos:'Cítricos',yuca:'Yuca',hortalizas:'Hortalizas'};
+export function migrateCatalogProduct(op){
+ if(op.product!=='generic'&&!catalogProduct(op.product)){
+  op.customProduct=historicalNames[op.product]??(typeof op.customProduct==='string'&&op.customProduct.trim()?op.customProduct.trim():String(op.product??'Otro producto'));
+  op.product='generic';
+ }
+ return op;
+}
 // Las tarifas y tiempos son aproximaciones del modelo, no tarifas del manual.
 // unit: kg, lot, kgDay; horas expresan permanencia del lote, no mano de obra.
 export const SERVICES=[
