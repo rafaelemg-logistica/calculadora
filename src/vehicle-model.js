@@ -1,3 +1,4 @@
+import {SERVICE_DEFAULTS} from './service-model.js';
 import {energyCost,unknownTerrain,FACTORS} from './terrain.js';
 // Catálogo Perfiles_operativos.csv / Parámetros Vehiculares V2 (06/12/2026).
 // Capacidad operativa incluye empaques. No implica homologación ni dimensiones interiores.
@@ -30,7 +31,7 @@ export const VEHICLES=rows.map(([id,family,reference,axles,pbvKg,payloadKg,energ
  consumptionEvidence:id==='MOTO_CAR'||id==='MINI_1600'?'Supuesto':energy==='Electricidad'?'Catálogo nominal':terrainGroup==='LIV'?'Proxy UPME histórico':'UPME línea base 2024; proxy por configuración'
 }));
 export const ECONOMY={salaryCOP:1750905,transportAidCOP:249095,laborProvision:.4,residual:.15,annualRate:.08,maintenanceFraction:.05,contingency:.075,movingShare:.8,gasolineCOPPerGallon:16331,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2};
-export function operationalParameters(old){if(old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy)return structuredClone(old);return {...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};}
+export function operationalParameters(old){const p=old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy?structuredClone(old):{...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return p;}
 const legacyMap={LIV:'L_FKR',C2:'S_C2',C3:'S_C3',TRACTO:'S_3S2'};
 export function migrateOperational(op){const old=op.parameters;op.parameters=operationalParameters(old);const ids=new Set(op.parameters.vehicles.map(v=>v.id));const map=id=>ids.has(id)?id:legacyMap[id]??'S_C2';op.vehicleId=map(op.vehicleId);for(const l of Object.values(op.legs??{}))if(l.vehicleId)l.vehicleId=map(l.vehicleId);return op;}
 const positive=(n)=>Number.isFinite(n)&&n>0;
@@ -64,8 +65,8 @@ export function operationalTravel(route,v,count,t,tolls,cold){
  const rates=profileRates(v,t),km=route.distanceKm,h=route.durationMin/60;
  const terrain=route.terrain&&Math.abs(route.terrain.totalKm-km)<1e-5?route.terrain:unknownTerrain(km);
  const energy=energyCost(terrain,v.terrainGroup,rates.consumption,rates.price);
- if(v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
- if(v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
+ if(count>0&&v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
+ if(count>0&&v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
  const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:0,tolls:tolls.perTrip*count};
- return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates};
+ return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates,batteryHighKWh:v.energy==='Electricidad'&&count>0?energy.highCOP/rates.price*t.economy.chargeEfficiency:0};
 }
