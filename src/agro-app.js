@@ -1,3 +1,4 @@
+import {catalogProduct,recommendations,relationFor,suggestPackaging,initializeCatalogOperation} from './catalog.js';
 import {completeV8} from './toll-complement.js';
 import {compileProfileMatrix} from './profile-tolls.js';
 import {newResourceService,hasResource} from './service-model.js';
@@ -11,7 +12,7 @@ import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode
 import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION,v8CategoryOptions} from './tolls.js?v=13';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
-let op=migrateOperational(newOperation()),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
+let op=initializeCatalogOperation(migrateOperational(newOperation())),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
 // Una operación de otra versión nunca debe impedir que la interfaz arranque.
 let restoreNotice='';
@@ -26,12 +27,13 @@ try{
    validateParameters(migrated.parameters);
    if(!migrated.parameters.packaging.some(p=>p.id===migrated.packagingId)||!PRODUCTS.some(p=>p.id===migrated.product)||!migrated.nodes.every(n=>n&&typeof n.id==='string'&&Array.isArray(n.services)&&n.services.every(s=>s&&serviceById(s.id))))throw Error('Operación guardada incompatible');
    op=migrated;
+   const p=catalogProduct(op.product);if(p&&!p.states.includes(op.ripeness))op.ripeness=p.defaultState;
    delete op.returnPackaging;delete op.returnShare;
    for(const leg of Object.values(op.legs)){delete leg.returnRouteIndex;delete leg.manualBack;if(op.cycleMode!=='dedicado')delete leg.tollBack;}
    if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs)){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}
   }catch(e){
    try{localStorage.setItem(KEY+'-respaldo-'+Date.now(),raw);}catch{}
-   op=migrateOperational(newOperation());
+   op=initializeCatalogOperation(migrateOperational(newOperation()));
    restoreNotice='La operación guardada no era compatible. Se abrió una operación nueva y se intentó conservar una copia local de la anterior.';
   }
  }
@@ -67,19 +69,26 @@ function updateDispatchSummary(){
  const el=$('dispatch-summary');if(el)el.innerHTML=dispatchSummary();
 }
 function productPanel(){
- const box=effectivePackaging(op);
- return '<h2>¿Qué producto vas a transportar?</h2><p>Elige el empaque, su peso y cuántas unidades vas a enviar.</p>'+
+ const box=effectivePackaging(op),prod=catalogProduct(op.product),recs=recommendations(op.product,op.ripeness),rel=relationFor(op),suggested=recs[0];
+ const byId=new Map(op.parameters.packaging.map(x=>[x.id,x]));
+ const options=[...recs.filter(r=>byId.has(r.empaque_id)).map(r=>[r.empaque_id,byId.get(r.empaque_id).name+(r.prioridad===1?' · Sugerido':'')]),...op.parameters.packaging.filter(x=>!recs.some(r=>r.empaque_id===x.id)).map(x=>[x.id,x.name+(prod?' · Sin recomendación':'')])];
+ const stateLabels={verde:'Verde maduro',pinton:'Pintón',maduro:'Maduro o pequeño',general:'General'};
+ const safeLink=(u,title)=>typeof u==='string'&&/^https?:\/\//.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(title)+'</a>':'';
+ return '<h2>¿Qué producto vas a transportar?</h2><p>Te sugerimos un empaque y su peso. Puedes cambiar los datos antes de indicar cuántas unidades enviarás.</p>'+
  select('Producto','product',op.product,PRODUCTS.map(x=>[x.id,x.name]))+
  (op.product==='generic'?'<label>Nombre del producto<input data-op="customProduct" value="'+esc(op.customProduct)+'" placeholder="Ej. papa, mora, plátano"></label>':'')+
- (op.product==='mango'?select('Madurez','ripeness',op.ripeness,[['verde','Verde maduro'],['pinton','Pintón'],['maduro','Maduro']]):'')+
- select('1. Tipo de empaque','packagingId',op.packagingId,op.parameters.packaging.map(x=>[x.id,x.name]))+
+ (prod?.states.length>1?select('Estado del producto','ripeness',prod.states.includes(op.ripeness)?op.ripeness:prod.defaultState,prod.states.map(s=>[s,stateLabels[s]??s])):'')+
+ (suggested?'<div class="note"><strong>Empaque sugerido: '+esc(byId.get(suggested.empaque_id)?.name??'')+'</strong><small>'+esc(suggested.kg_sugerido)+' kg netos por unidad · '+esc(suggested.notas)+'</small><button type="button" data-suggest-package>Restablecer sugerencia</button></div>':'<div class="note">Producto aún sin recomendación técnica en el maestro; el empaque inicial es un escenario editable.</div>')+
+ select('1. Tipo de empaque','packagingId',op.packagingId,options)+
+ (prod&&!rel?'<div class="note" role="status">Esta combinación no tiene recomendación técnica documentada. El cálculo es un escenario, no una validación de compatibilidad.</div>':'')+
  '<div class="fields">'+
  number('2. Kilos de producto por empaque','packageKg',op.packageKg,.001,box.capacityKg)+
  number('3. ¿Cuántos empaques vas a enviar?','packageCount',op.packageCount,1,10000000,1)+'</div>'+
- '<small>Capacidad máxima de referencia: '+fmt(box.capacityKg,3)+' kg/unidad · Peso del empaque vacío: '+fmt(box.tareKg,3)+' kg/unidad. Se supone que todos llevan la misma cantidad de producto.</small>'+
+ '<small>Máximo de referencia: '+fmt(box.capacityKg,3)+' kg/unidad · Tara: '+fmt(box.tareKg,3)+' kg · Medidas: '+fmt(box.lengthM*100,1)+' × '+fmt(box.widthM*100,1)+' × '+fmt(box.heightM*100,1)+' cm · Apilamiento: '+fmt(box.maxStack,0)+' · Compra: '+cop(box.purchaseCOP)+'/unidad. Los parámetros pueden editarse en Avanzados.</small>'+
+ '<small>'+esc(box.physicalEvidence??'')+' · '+esc(box.priceEvidence??'')+' '+safeLink(box.reference,'Ficha técnica')+' '+safeLink(box.priceSource,'Precio de referencia')+'</small>'+
  '<div class="note" id="dispatch-summary" aria-live="polite">'+dispatchSummary()+'</div>'+
  check('El precio del producto ya incluye el empaque','packagingIncluded',op.packagingIncluded)+
- '<div class="note">'+(op.product==='mango'?'Se recomienda empacar hasta 20 kg de mango verde o 10 kg de mango maduro por unidad. Para conservarlo, se recomienda una temperatura cercana a 13 °C y una humedad relativa de 85–90 %.':'Puedes ajustar el peso y tamaño del empaque en Parámetros avanzados.')+(op.product==='mango'?mangoReference('56–60'):'')+'</div>'+
+ '<div class="note">'+esc(rel?.notas??prod?.notes??'Puedes ajustar el peso y tamaño del empaque en Parámetros avanzados.')+' '+safeLink(rel?.fuente_url??prod?.source,'Recomendación técnica')+'</div>'+
  '<small>Indica la cantidad antes de preparar el producto en origen. Si agregas o retiras producto en el camino, se estima de nuevo el número de empaques.</small>';
 }
 function nodesPanel(){
@@ -348,7 +357,11 @@ function applyField(el){
  if(el.type==='number'&&!['packageKg','packageCount'].includes(key)&&(!Number.isFinite(value)||!el.checkValidity())){error('Revisa el valor ingresado.');return;}
  if(key.startsWith('svc:')){const [,id,j,k]=key.split(':');byId(id).services[+j][k]=k==='holdVehicle'?value==='true':value;if(k==='costMode')renderPanel();}
  else if(key.startsWith('leg:')){const [,k,f]=key.split(':');const s=legSettings(k);if(value==='')delete s[f];else s[f]=value;}
- else{op[key]=key==='reusePackaging'?value==='true':value;if(key==='product')op.rejectPct=value==='mango'?2.3:0;}
+ else{op[key]=key==='reusePackaging'?value==='true':value;
+  if(key==='product'){op.rejectPct=catalogProduct(value)?.rejectPct??0;suggestPackaging(op,{resetState:true});}
+  else if(key==='ripeness')suggestPackaging(op);
+  else if(key==='packagingId')suggestPackaging(op,{chooseId:value});
+ }
  save();if(key==='cycleMode'){renderPanel();void refresh();return;}recalc();draw();updateDispatchSummary();
  if(['contractMode','product','mode','packagingId','ripeness','vehicleId'].includes(key)||key.endsWith(':tollMode')||key.endsWith(':vehicleId'))renderPanel();
 }
@@ -356,7 +369,7 @@ function advancedFields(){
  const p=advancedDraft;const fields=(path,specs)=>'<div class="fields">'+specs.map(([k,n])=>'<label>'+esc(n)+'<input type="number" min="0" step="any" data-param="'+path+'.'+k+'" value="'+esc(path.split('.').reduce((x,y)=>x[y],p)[k])+'"></label>').join('')+'</div>';
  $('advanced-fields').innerHTML='<p>Puedes ajustar estos valores a los costos y condiciones de tu envío.</p>'+
  '<details open><summary>Operaciones y transporte</summary><label>Modelo de cargue y descargue<select data-param="nodeCosts.handlingMode">'+option('recursos','Recursos V0.7',p.nodeCosts.handlingMode)+option('manual','Tarifas y tiempos personalizados',p.nodeCosts.handlingMode)+'</select></label><small>Editar un costo o tiempo personalizado activa el modo manual.</small>'+fields('nodeCosts',[['loadingPerKg','Cargue COP/kg'],['unloadingPerKg','Descargue COP/kg'],['loadingHours','Horas de cargue'],['unloadingHours','Horas de descargue'],['waitingHours','Espera por salida (h)']])+fields('transport',[['dieselCOPPerGallon','ACPM COP/galón'],['fallbackDistanceMultiplier','Factor distancia aproximada'],['fallbackSpeedKmh','Velocidad aproximada (km/h)']])+fields('transport.economy',[['gasolineCOPPerGallon','Gasolina COP/galón'],['electricCOPPerKWh','Electricidad COP/kWh'],['salaryCOP','Salario base COP/mes'],['transportAidCOP','Auxilio COP/mes'],['laborProvision','Provisión laboral (fracción)'],['annualRate','Tasa real anual (fracción)'],['residual','Residual (fracción)'],['maintenanceFraction','Mantenimiento anual (fracción)'],['contingency','Imprevistos (fracción)'],['movingShare','Fracción horas en movimiento'],['chargeEfficiency','Eficiencia recarga'],['batteryReserve','Reserva batería']])+'</details>'+
- p.packaging.map((x,i)=>'<details><summary>'+esc(x.name)+'</summary>'+fields('packaging.'+i,[['capacityKg','Kg por empaque'],['tareKg','Peso vacío (kg)'],['lengthM','Largo m'],['widthM','Ancho m'],['heightM','Alto m'],['maxStack','Apilamiento'],['purchaseCOP','Precio de compra ($)'],['cycles','Número de usos'],['replacementPct','Reposición %']])+'</details>').join('')+
+ p.packaging.map((x,i)=>'<details><summary>'+esc(x.name)+'</summary>'+fields('packaging.'+i,[['capacityKg','Kg por empaque'],['tareKg','Peso vacío (kg)'],['lengthM','Largo m'],['widthM','Ancho m'],['heightM','Alto m'],['maxStack','Apilamiento'],['purchaseCOP','Precio de compra ($)'],['cycles','Número de usos'],['washingCOP','Lavado por unidad ($; no se suma automáticamente)'],['replacementPct','Reposición %']])+'</details>').join('')+
  p.vehicles.map((x,i)=>'<details><summary>'+esc(x.name)+'</summary>'+fields('vehicles.'+i,[['payloadKg','Carga útil kg'],['volumeM3','Volumen útil m³ (0 si desconocido)'],['lengthM','Largo m'],['widthM','Ancho m'],['heightM','Alto m'],['investmentCOP','Inversión vehículo COP'],['bodyCOP','Adecuación COP'],['lifeMonths','Vida meses'],['salaryFactor','Factor salario'],['soatAnnual','SOAT anual'],['hoursMonth','Horas productivas mes'],['plannedKmYear','Kilometraje anual plan'],['otherFixedMonth','Otros fijos mes'],['consumption','Consumo ('+x.consumptionUnit+')']])+'<small>'+esc(x.consumptionEvidence)+' · '+esc(x.bodySource??'')+'</small></details>').join('')+
  '<details><summary>Fuentes</summary><p><a href="https://doi.org/10.21930/agrosavia.manual.7408041" target="_blank" rel="noopener">AGROSAVIA–RAP-E (2025), manual de mango</a> · páginas 48–62 y 63–75. Servicios específicos; empaques y conservación.</p><p><a href="https://sicetac.mintransporte.gov.co/" target="_blank" rel="noopener">SICE-TAC</a> · marco metodológico de costos. Los importes y los rendimientos son ajustables.</p></details>';
 }
@@ -379,6 +392,7 @@ document.addEventListener('change',e=>{
  else if(el.matches('[data-param]'))setParam(el.dataset.param,el.type==='number'?(el.value.trim()===''?null:Number(el.value)):el.value);
 });
 document.addEventListener('click',e=>{
+ if(e.target.closest('[data-suggest-package]')){suggestPackaging(op);save();renderPanel();recalc();draw();return;}
  const b=e.target.closest('button');if(!b)return;
  const d=b.dataset;
  if(d.step!==undefined)go(+d.step);
@@ -397,7 +411,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const el=e.target;if(['packageKg','packageCount'].includes(el.dataset.op)){op[el.dataset.op]=el.value.trim()===''?null:Number(el.value);save();updateDispatchSummary();return;}if(!el.matches('[data-location]'))return;const n=byId(el.dataset.location);if(!n||el.value===n.name)return;n.name=el.value;n.lat=null;n.lng=null;invalidateAdjacent(n.id);save();renderChain();void refresh();});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-location]')){e.preventDefault();void search(e.target.dataset.location);}});
 $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
-$('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=migrateOperational(newOperation(op.parameters));step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
+$('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=initializeCatalogOperation(migrateOperational(newOperation(op.parameters)));step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
 $('retry-map').onclick=()=>{if(map){baseTiles(false);fitMap();}else void ensureMap();void refresh();};
 $('advanced-open').onclick=()=>{advancedDraft=structuredClone(op.parameters);$('advanced-error').textContent='';advancedFields();$('advanced').showModal();};
 $('advanced-close').onclick=()=>$('advanced').close();

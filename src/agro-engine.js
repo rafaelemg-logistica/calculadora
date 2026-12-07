@@ -1,3 +1,4 @@
+import {catalogProducts,catalogProduct,catalogLimits,recommendations} from './catalog.js';
 import {serviceCost,SERVICE_DEFAULTS} from './service-model.js';
 import {fixedHour,operationalTravel,configuredVehicle,operationalCapacity} from './vehicle-model.js';
 import {defaults as legacyDefaults,validateParameters} from './config.js';
@@ -7,8 +8,8 @@ import {matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CONFIRMATION} from '
 
 export const KEY='calculadora-agrologistica-v1';
 export const PRODUCTS=[
- {id:'mango',name:'Mango fresco',reference:'AGROSAVIA–RAP-E (2025), pp. 48–62',packagingKg:20,rejectPct:2.3},
- ...[['aguacate','Aguacate'],['mora','Mora de Castilla'],['platano','Plátano'],['papa','Papa'],['tomate','Tomate'],['arracacha','Arracacha'],['cebolla','Cebolla'],['citricos','Cítricos'],['yuca','Yuca'],['hortalizas','Hortalizas']].map(([id,name])=>({id,name,reference:'Producto de escenario; empaque y pérdidas definidos por el usuario',rejectPct:0})),
+ ...catalogProducts,
+ ...[['aguacate','Aguacate'],['mora','Mora de Castilla'],['tomate','Tomate'],['arracacha','Arracacha'],['cebolla','Cebolla'],['citricos','Cítricos'],['yuca','Yuca'],['hortalizas','Hortalizas']].filter(([id])=>!catalogProduct(id)).map(([id,name])=>({id,name,reference:'Producto de escenario; empaque y pérdidas definidos por el usuario',rejectPct:0})),
  {id:'generic',name:'Otro producto agropecuario',reference:'Parámetros definidos por el usuario',packagingKg:20,rejectPct:0}
 ];
 // Las tarifas y tiempos son aproximaciones del modelo, no tarifas del manual.
@@ -48,7 +49,7 @@ export function effectivePackaging(op){
  const p=op.parameters.packaging.find(p=>p.id===op.packagingId);
  if(!p)throw Error('Seleccione el empaque');
  // El manual recomienda 10 kg para mangos maduros o pequeños; 20 kg máximo para verdes.
- return {...p,capacityKg:op.product==='mango'?Math.min(p.capacityKg,op.ripeness==='maduro'?10:20):p.capacityKg};
+ return catalogLimits(op,p);
 }
 const num=(v,label,min=0,max=Infinity)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error(label+' fuera del rango válido.');return v;};
 // Los campos de empaque son la fuente de verdad; quantity es solo un total derivado.
