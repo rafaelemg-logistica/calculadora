@@ -20,11 +20,14 @@ export function suggestPackaging(op,{resetState=false,chooseId=null}={}){
  const recs=recommendations(op.product,op.ripeness),r=chooseId?recs.find(x=>x.empaque_id===chooseId):recs[0];
  const id=chooseId??r?.empaque_id??(op.parameters.packaging.some(x=>x.id==='canastilla')?'canastilla':op.parameters.packaging[0]?.id);
  const box=op.parameters.packaging.find(x=>x.id===id);if(!box)return op;
- op.packagingId=id;op.packageKg=Math.min(box.capacityKg,r?.kg_sugerido??box.capacityKg);return op;
+ op.packagingId=id;const limit=catalogLimits(op,box).capacityKg;op.packageKg=Math.min(limit,r?.kg_sugerido??limit);return op;
 }
 export function catalogLimits(op,box){const recs=recommendations(op.product,op.ripeness),r=recs.find(x=>x.empaque_id===box.id);
- if(!recs.length)return {...box,capacityKg:op.product==='mango'?Math.min(box.capacityKg,op.ripeness==='maduro'?10:20):box.capacityKg};
+ if(!recs.length)return {...box};
  // Unlisted alternatives have no compatibility evidence. Do not infer larger safe loading.
  const ceiling=r?.kg_max_recomendado??Math.max(...recs.map(x=>x.kg_max_recomendado));
  return {...box,capacityKg:Math.min(box.capacityKg,ceiling),maxStack:Math.min(box.maxStack,r?.max_apilamiento??box.maxStack)};
 }
+
+// Selección inicial de la interfaz; las prioridades y el estado provienen del maestro.
+export function initializeCatalogOperation(op){const p=catalogProduct(op.product)??catalogProducts[0];if(!p)throw Error('Catálogo sin productos');op.product=p.id;op.rejectPct=p.rejectPct;return suggestPackaging(op,{resetState:true});}

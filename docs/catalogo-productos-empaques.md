@@ -1,4 +1,21 @@
-# Catálogo maestro V1 — 07/12/2026
-Fuente editable: Maestro_Productos_Empaques_V1.xlsx (Productos, Empaques, Producto_empaque, Costos_empaques). El archivo src/catalog-data.js es un módulo de datos, no lógica de cálculo. Se genera con el exportador Python proporcionado junto al Excel; sustituir únicamente ese módulo al actualizar el catálogo. No se necesita cambiar el motor para agregar productos, estados o empaques. Cada combinación producto/estado requiere una prioridad 1 única y los límites no pueden exceder capacidad nominal.
-Mango verde 20 kg / pintón o maduro 10 kg (pintón conservador; para mango pequeño seleccionar maduro/pequeño). Plátano desmanado 20 kg (SENA 18–22). Papa: saco 25 kg por defecto, 50 kg comercial alternativa con ayuda mecánica/equipo; no implica límite de manejo manual. Datos de sacos llenos son envolventes supuestas a capacidad nominal, conservadas para carga parcial. No certifican estiba. Cajas cartón tara y apilamiento supuestos, precio heredado. Precios de canastilla y sacos son proxies por familia, no cotizaciones exactas. Lavado no se suma automáticamente para evitar doble conteo con servicios. Los demás productos históricos se mantienen disponibles con empaque de escenario, no recomendaciones acreditadas.
-Selección: producto/estado sugiere prioridad 1 y peso; elección alternativa actualiza peso sugerido; se pueden editar valores en Avanzados. La cantidad de unidades no cambia automáticamente; cambiar peso cambia masa neta. Parámetros guardados se conservan como modificaciones respecto al baseline de catálogo; la selección guardada no se reemplaza al abrir. No se certifican combinaciones sin recomendación. Se mantiene motor legado. Fuentes URL por fila en módulo de datos y Excel.
+# Fuente única de productos y empaques
+
+**Único archivo que debe actualizar el administrador:** `data/26_01_12_Productos_Empaques.xlsx`. Se conserva exactamente el Excel suministrado (sin el sufijo de descarga "(1)"). Reemplazar el archivo con el mismo nombre y ruta en main; no subir versiones paralelas.
+
+## Flujo automático
+Al confirmar el cambio en main, GitHub Actions valida las cuatro hojas, genera src/catalog-data.js, prueba la selección de todos los productos/estados/alternativas en el sitio real, ejecuta las regresiones históricas con un catálogo congelado exclusivamente de prueba, y construye/publica la versión real. La publicación no modifica el Excel. Si alguna validación falla, no se publica y el sitio anterior permanece. No se necesitan ediciones de JS ni comandos locales para actualizar el catálogo. La carpeta dist-fixture jamás se publica. El módulo generado no se versiona. release.json incluye SHA256 del Excel y commit.
+
+## Reglas del Excel
+- Conservar nombres de hojas y columnas, encabezados en fila 1, ID estable (minúsculas, dígitos y guion bajo). No usar generic como ID de producto.
+- Productos: un registro por producto, estados separados por |, estado predeterminado incluido; rechazo porcentaje (2.3 significa 2,3 %, no 0.023).
+- Empaques: un registro por ID, metros, kg, apilamiento entero, retornable booleano o sí/no, geometría rigido/flexible.
+- Producto_empaque: una fila por producto/estado/empaque; prioridad 1 exactamente una por estado, demás únicas; kg sugerido <= máximo recomendado <= nominal; apilamiento <= nominal.
+- Costos_empaques: exactamente una fila por empaque, precio COP, usos enteros, reposición en puntos porcentuales, fecha ISO o fecha Excel. Referencias requeridas. Valores de entrada literales; no fórmulas ni errores en los campos exportados. Las columnas de volumen/costo calculadas y la hoja Inicio no controlan la selección. La tabla resumen Inicio del archivo recibido conserva referencias de la V1: papa muestra 25 kg aunque la prioridad 1 del maestro es 50 kg. La calculadora utiliza Producto_empaque.
+- Agregar filas debajo de encabezados (el lector reconoce filas con datos aunque no se amplíe la tabla de Excel). No dejar registros a medias. No eliminar IDs en uso sin considerar operaciones guardadas.
+- Las opciones antiguas no investigadas permanecen como escenarios genéricos; si se agrega su ID al maestro pasan a utilizar datos técnicos. Los ajustes del usuario son locales a la operación y no alteran el Excel.
+
+## Selección
+Se carga prioridad 1 automáticamente al elegir producto/estado. Alternativa carga su peso sugerido; cantidad de empaques se conserva, por lo que cambiar peso modifica la masa. Un usuario puede editar parámetros en Avanzados. Para una operación guardada, se conserva selección y peso; no cambia silenciosamente su carga. En nuevas operaciones se aplican valores actuales. Papa: saco 50 kg, prioridad 1 del archivo recibido; 25 kg prioridad 2. Este escenario no certifica manipulación manual segura. Las fuentes y supuestos permanecen tal como están en el archivo.
+
+## Desarrollo local (opcional)
+npm run dev genera antes de servir; npm test valida maestro y prueba regresiones. No editar src/catalog-data.js. `python3 scripts/build-pages.py` genera el sitio real.

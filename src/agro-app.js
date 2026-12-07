@@ -1,4 +1,4 @@
-import {catalogProduct,recommendations,relationFor,suggestPackaging} from './catalog.js';
+import {catalogProduct,recommendations,relationFor,suggestPackaging,initializeCatalogOperation} from './catalog.js';
 import {completeV8} from './toll-complement.js';
 import {compileProfileMatrix} from './profile-tolls.js';
 import {newResourceService,hasResource} from './service-model.js';
@@ -12,7 +12,7 @@ import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode
 import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION,v8CategoryOptions} from './tolls.js?v=13';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
-let op=suggestPackaging(migrateOperational(newOperation())),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
+let op=initializeCatalogOperation(migrateOperational(newOperation())),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
 // Una operación de otra versión nunca debe impedir que la interfaz arranque.
 let restoreNotice='';
@@ -27,12 +27,13 @@ try{
    validateParameters(migrated.parameters);
    if(!migrated.parameters.packaging.some(p=>p.id===migrated.packagingId)||!PRODUCTS.some(p=>p.id===migrated.product)||!migrated.nodes.every(n=>n&&typeof n.id==='string'&&Array.isArray(n.services)&&n.services.every(s=>s&&serviceById(s.id))))throw Error('Operación guardada incompatible');
    op=migrated;
+   const p=catalogProduct(op.product);if(p&&!p.states.includes(op.ripeness))op.ripeness=p.defaultState;
    delete op.returnPackaging;delete op.returnShare;
    for(const leg of Object.values(op.legs)){delete leg.returnRouteIndex;delete leg.manualBack;if(op.cycleMode!=='dedicado')delete leg.tollBack;}
    if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs)){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}
   }catch(e){
    try{localStorage.setItem(KEY+'-respaldo-'+Date.now(),raw);}catch{}
-   op=suggestPackaging(migrateOperational(newOperation()));
+   op=initializeCatalogOperation(migrateOperational(newOperation()));
    restoreNotice='La operación guardada no era compatible. Se abrió una operación nueva y se intentó conservar una copia local de la anterior.';
   }
  }
@@ -410,7 +411,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const el=e.target;if(['packageKg','packageCount'].includes(el.dataset.op)){op[el.dataset.op]=el.value.trim()===''?null:Number(el.value);save();updateDispatchSummary();return;}if(!el.matches('[data-location]'))return;const n=byId(el.dataset.location);if(!n||el.value===n.name)return;n.name=el.value;n.lat=null;n.lng=null;invalidateAdjacent(n.id);save();renderChain();void refresh();});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-location]')){e.preventDefault();void search(e.target.dataset.location);}});
 $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
-$('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=suggestPackaging(migrateOperational(newOperation(op.parameters)));step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
+$('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=initializeCatalogOperation(migrateOperational(newOperation(op.parameters)));step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
 $('retry-map').onclick=()=>{if(map){baseTiles(false);fitMap();}else void ensureMap();void refresh();};
 $('advanced-open').onclick=()=>{advancedDraft=structuredClone(op.parameters);$('advanced-error').textContent='';advancedFields();$('advanced').showModal();};
 $('advanced-close').onclick=()=>$('advanced').close();

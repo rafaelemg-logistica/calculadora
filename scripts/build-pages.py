@@ -1,11 +1,16 @@
 """Build Pages with an immutable module graph; no third-party dependencies."""
 from pathlib import Path
-import os, re, shutil, subprocess
+import os, re, shutil, subprocess, argparse, json, hashlib
+from exportar_catalogo import generate, MASTER
 ROOT = Path(__file__).resolve().parents[1]
 sha = os.environ.get("GITHUB_SHA") or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
 if not re.fullmatch(r"[0-9a-f]{40}", sha):
     raise ValueError("Expected a full Git commit SHA")
-dist = ROOT / "dist"
+parser=argparse.ArgumentParser()
+parser.add_argument("--test-fixture",action="store_true",help="Solo regresión; salida separada de producción")
+args=parser.parse_args()
+generate()
+dist = ROOT / ("dist-fixture" if args.test_fixture else "dist")
 if dist.exists():
     shutil.rmtree(dist)
 site = dist / "calculadora"
@@ -15,7 +20,9 @@ for folder in ("src", "assets", "docs", "data"):
 for name in ("index.html", "advanced.html", "legacy-mango.html", "README.md", ".nojekyll"):
     shutil.copy2(ROOT / name, site / name)
 release = site / "releases" / sha
-shutil.copytree(ROOT / "src", release / "src")
+if args.test_fixture:
+    shutil.copy2(ROOT / "tests/fixtures/catalog-data.js", site / "src/catalog-data.js")
+shutil.copytree(site / "src", release / "src")
 shutil.copytree(ROOT / "assets", release / "assets")
 index = site / "index.html"
 html = index.read_text(encoding="utf-8")
@@ -24,5 +31,5 @@ if n != 1:
     raise ValueError(f"Expected exactly one application entry, found {n}")
 html = html.replace("./src/agro.css?v=11", f"./releases/{sha}/src/agro.css")
 index.write_text(html, encoding="utf-8")
-(site / "release.json").write_text('{"commit":"' + sha + '"}\n', encoding="utf-8")
+(site / "release.json").write_text(json.dumps({"commit":sha,"catalog_sha256":None if args.test_fixture else hashlib.sha256(MASTER.read_bytes()).hexdigest(),"test_fixture":args.test_fixture})+"\n",encoding="utf-8")
 print("Pages build:", site, sha)

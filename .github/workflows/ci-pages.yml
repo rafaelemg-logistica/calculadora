@@ -20,16 +20,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
+      - name: Validar Excel y ejecutar pruebas de catálogo y regresión
+        run: npm test
       - name: Instalar navegador para auditoría de interfaz
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1 leaflet@1.9.4
           npx playwright install --with-deps chromium
-      - name: Generar sitio con módulos aislados por versión
+      - name: Generar sitio real desde el Excel maestro
         run: python3 scripts/build-pages.py
-      - name: Auditar sitio exacto de publicación en Chromium
+      - name: Verificar catálogo real en Chromium
+        run: node tests/browser-catalog.mjs
+      - name: Generar sitio de regresión con catálogo congelado
+        run: python3 scripts/build-pages.py --test-fixture
+      - name: Auditar flujo integral en Chromium (datos de prueba)
         env:
-          AGRO_SITE_DIR: dist
+          AGRO_SITE_DIR: dist-fixture
           AGRO_SITE_PREFIX: /calculadora/
         run: node tests/browser-smoke.mjs
   package:

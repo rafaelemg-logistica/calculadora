@@ -1,0 +1,5 @@
+src/catalog-data.js
+dist/
+dist-fixture/
+node_modules/
+__pycache__/
