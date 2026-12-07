@@ -1,3 +1,4 @@
+import {mergePackages} from './catalog.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {SERVICE_DEFAULTS} from './service-model.js';
 import {energyCost,unknownTerrain,FACTORS} from './terrain.js';
@@ -60,7 +61,7 @@ export const VEHICLES=rows.map(([id,family,reference,axles,pbvKg,payloadKg,energ
  consumptionEvidence:id==='MOTO_CAR'||id==='MINI_1600'?'Supuesto':energy==='Electricidad'?'Catálogo nominal':terrainGroup==='LIV'?'Proxy UPME histórico':'UPME línea base 2024; proxy por configuración'
 })).map(bodyDefaults);
 export const ECONOMY={salaryCOP:1750905,transportAidCOP:249095,laborProvision:.4,residual:.15,annualRate:.08,maintenanceFraction:.05,contingency:.075,movingShare:.8,gasolineCOPPerGallon:16331,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2};
-export function operationalParameters(old){const p=old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy?structuredClone(old):{...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};p.vehicles=p.vehicles.map(v=>v.bodyVersion===4?v:{...bodyDefaults(v),...(v.volumeM3>0?{volumeM3:v.volumeM3,lengthM:v.lengthM,widthM:v.widthM,heightM:v.heightM,bodySource:'Configuración previa del usuario'}:{})});p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return p;}
+export function operationalParameters(old){const p=old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy?structuredClone(old):{...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};p.vehicles=p.vehicles.map(v=>v.bodyVersion===4?v:{...bodyDefaults(v),...(v.volumeM3>0?{volumeM3:v.volumeM3,lengthM:v.lengthM,widthM:v.widthM,heightM:v.heightM,bodySource:'Configuración previa del usuario'}:{})});p.services??={...SERVICE_DEFAULTS};p.nodeCosts.handlingMode??='recursos';return mergePackages(p);}
 const legacyMap={LIV:'L_FKR',C2:'S_C2',C3:'S_C3',TRACTO:'S_3S2'};
 export function migrateOperational(op){const old=op.parameters;op.parameters=operationalParameters(old);const ids=new Set(op.parameters.vehicles.map(v=>v.id));const map=id=>ids.has(id)?id:legacyMap[id]??'S_C2';op.vehicleId=map(op.vehicleId);for(const l of Object.values(op.legs??{}))if(l.vehicleId)l.vehicleId=map(l.vehicleId);return op;}
 const positive=(n)=>Number.isFinite(n)&&n>0;
