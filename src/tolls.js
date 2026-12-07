@@ -1,3 +1,4 @@
+import {profileTariff} from './profile-tolls.js';
 /**
  * Peajes de referencia sobre una geometría vial OSRM.
  *
@@ -6,7 +7,7 @@
  */
 export const TOLL_CATALOG_VERSION='2026-v8';
 export const TOLL_CONFIRMATION='Se debe confirmar valor, sentido u otro';
-export const tollVehicleKey=v=>v?String(v.id)+':'+String(v.tollCategory):'';
+export const tollVehicleKey=v=>v?String(v.id)+':'+String(v.tollCategory)+(v.profileVersion===3?':'+v.tollClass:''):'';
 const radians=degrees=>degrees*Math.PI/180;
 const validCoord=point=>Number.isFinite(point?.lat)&&Number.isFinite(point?.lng)
   &&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180;
@@ -74,11 +75,14 @@ export function matchTollsToRoute(route,tolls,category,toleranceM=300){
     }
     if(nearest<=(toll.v8?toleranceM:Math.min(toleranceM,160))){
       const needsCategory=Boolean(toll.v8||toll.v5&&Object.keys(toll.vehicleDescriptions??{}).length);
+      // Un nodo toll_booth presente en las anotaciones OSRM aporta evidencia de paso.
+      // La ausencia de nodo OSM no demuestra que la estación no exista o no cobre.
+      const node=(route.terrain?.tollNodes??[]).find(n=>distanceToSegmentM(point,[n.lat,n.lng],[n.lat,n.lng]).distanceM<=60);
       found.push({
         ...toll,category,needsCategory,
         rateCOP:needsCategory?null:referenceRate(toll,category),
         distanceM:Math.round(nearest),position:total?progress/total:0,
-        confidence:'proximidad espacial'
+        confidence:node?'nodo de peaje en ruta OSRM':'proximidad espacial',osmTollNode:node?.id??null
       });
     }
   }
@@ -135,7 +139,16 @@ export function tollSelection(matches,overrides={},vehicleKey=''){
     // Do not carry an override from a different vehicle or from the former regional catalog.
     const custom=match.v5&&saved.vehicleKey!==vehicleKey?{}:saved;
     if(match.v8){
-      const allowed=v8CategoryOptions(match);
+      const profileClass=vehicleKey.split(':')[2];
+     if(profileClass){
+      const p=profileTariff(match,profileClass),enabled=!p.excluded&&custom.enabled!==false;
+      const explicit=typeof custom.category==='string'&&v8CategoryOptions(match).includes(custom.category);
+      const manual=Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0;
+      const category=explicit?custom.category:p.category;
+      const rateCOP=p.excluded?null:manual?custom.rateCOP:explicit?referenceRate(match,category):p.rateCOP;
+      return {...match,category,categoryResolved:!!category,enabled,rateCOP,documentedNoCharge:rateCOP===0&&!manual,needsConfirmation:false,observation:p.reason,rateOrigin:manual?'Valor ajustado por usuario':p.reason,tariffSource:match.tariffs?.[category]?.source??'',tariffDate:match.tariffs?.[category]?.date??'',lowCOP:p.lowCOP};
+     }
+     const allowed=v8CategoryOptions(match);
       const explicit=typeof custom.category==='string'&&allowed.includes(custom.category);
       const category=explicit?custom.category:defaultV8Category(match,vehicleKey);
       const tariff=match.tariffs?.[category];

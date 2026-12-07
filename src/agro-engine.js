@@ -1,3 +1,4 @@
+import {fixedHour,operationalTravel} from './vehicle-model.js';
 import {defaults as legacyDefaults,validateParameters} from './config.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {hasPoint} from './routing.js';
@@ -114,7 +115,9 @@ export function planOperation(op){
   const preservation=settings.preservation??op.preservation;
   if(!['ambiente','refrigerado'].includes(preservation))throw Error('Conservación no válida');
   if(preservation==='refrigerado'&&!vehicle.coldCapable)throw Error('El vehículo no admite refrigeración');
-  const cap=vehicleCapacity(box,vehicle),units=kg===dispatch.netKg?dispatch.units:Math.max(0,Math.ceil(kg/box.capacityKg-1e-10));
+  const cap=vehicle.profileVersion===3&&!(vehicle.lengthM>0&&vehicle.widthM>0&&vehicle.heightM>0&&vehicle.volumeM3>0)?{unitsPerVehicle:Math.floor(vehicle.payloadKg/(box.capacityKg+box.tareKg))}:vehicleCapacity(box,vehicle);
+  if(cap.unitsPerVehicle<1)throw Error('El vehículo no admite una unidad completa de este empaque.');
+  const units=kg===dispatch.netKg?dispatch.units:Math.max(0,Math.ceil(kg/box.capacityKg-1e-10));
   const transitLoss=kg*pct(settings.transitLossPct??0,'Merma en tránsito');
   legs.push({key,from:n.id,to:op.nodes[i+1].id,kg,transitLoss,units,vehicle,preservation,capacity:cap.unitsPerVehicle,required:Math.ceil(units/cap.unitsPerVehicle),settings});
   kg-=transitLoss;
@@ -131,6 +134,7 @@ function toll(route,leg,catalog){
 }
 function costTravel(route,leg,count,gross,parameters,tolls,cold){
  const t=parameters.transport,v=leg.vehicle,km=route.distanceKm,h=route.durationMin/60;
+ if(v.profileVersion===3)return operationalTravel(route,v,count,t,tolls,cold);
  const load=count?Math.min(1,gross/(v.payloadKg*count)):0;
  const gallons=km*t.routeMultiplier*v.costFactor*t.surfaceFuelFactor[t.roadSurface]*(.85+.15*load)*
   sum(Object.entries(t.terrainMix).map(([k,s])=>s/t.baseFuelKmPerGallon[k]))*count;
@@ -149,12 +153,28 @@ export function calculateAgro(op,routes,catalog=[]){
   const out=validRoute(routes[leg.key]?.outbound);
   const count=plan.fleet??leg.required;
   totalVehicles+=op.mode==='relevo'?count:i===0?count:0;
-  const ot=toll(out,leg,catalog);
+  let ot=toll(out,leg,catalog);
+  // Una estación repetida justo en el límite de dos tramos de una flota continua
+  // constituye un único paso presupuestado. No deducir viajes separados ni estaciones distintas.
+  if(leg.vehicle.profileVersion===3&&op.mode==='continuo'&&i>0&&(leg.settings.tollMode??'auto')==='auto'){
+   const prev=results.at(-1);if(prev.out.source==='osrm'&&out.source==='osrm'&&(prev.settings.tollMode??'auto')==='auto'){
+    const nearEnd=new Set(prev.ot.entries.filter(x=>x.enabled&&(1-x.position)*prev.out.distanceKm<=.35).map(x=>x.id));
+    const entries=ot.entries.map(x=>x.enabled&&nearEnd.has(x.id)&&x.position*out.distanceKm<=.35?{...x,enabled:false,duplicateBoundary:true,observation:'Paso ya presupuestado en el tramo anterior'}:x);
+    ot={...ot,entries,perTrip:sum(entries.filter(x=>x.enabled).map(x=>x.rateCOP??0)),missing:entries.filter(x=>x.enabled&&x.rateCOP===null).map(x=>x.name),included:entries.filter(x=>x.enabled)};
+   }
+  }
   const outbound=costTravel(out,leg,count,leg.kg+leg.units*box.tareKg,p,ot,leg.preservation==='refrigerado');
-  const fixed=(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
+  const fixed=leg.vehicle.profileVersion===3?0:(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
+  if(leg.vehicle.profileVersion===3){
+   if(!(leg.vehicle.lengthM>0&&leg.vehicle.widthM>0&&leg.vehicle.heightM>0&&leg.vehicle.volumeM3>0))warnings.push('Tramo '+(i+1)+': número mínimo de vehículos por peso; dimensiones interiores no acreditadas.');
+   warnings.push('Tramo '+(i+1)+': cobertura de terreno '+Math.round(outbound.coverage*100)+'%; consumo estimado de referencia para segmentos desconocidos.');
+   if(leg.vehicle.pbvKg>=3500)warnings.push('Ruta OSRM de conducción general: no acredita restricciones de peso, altura o ejes.');
+  }
   const coldPrep=(leg.preservation==='refrigerado'&&(op.mode==='relevo'||i===0||plan.legs[i-1].preservation!=='refrigerado'))?count*t.refrigeratedPreCoolH*(leg.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+leg.vehicle.coldEquipmentCOPH):0;
   if(out.source!=='osrm')warnings.push('Tramo '+(i+1)+': distancia aproximada.');
   if((leg.settings.tollMode??'auto')==='auto'){
+   if(leg.vehicle.profileVersion===3){if(out.source!=='osrm'||!catalog.length)warnings.push('Tramo '+(i+1)+': cobertura de peajes no disponible; subtotal incompleto.');}
+   else {
    if(!ot.entries.length)warnings.push('Tramo '+(i+1)+': no se identificaron peajes. '+TOLL_CONFIRMATION+'.');
    if(ot.missing.length)warnings.push('Tramo '+(i+1)+': faltan tarifas de '+ot.missing.join(', ')+'. No se sumaron al total. '+TOLL_CONFIRMATION+'.');
    for(const [direction,selection] of [['ida',ot]]){
@@ -162,6 +182,11 @@ export function calculateAgro(op,routes,catalog=[]){
     for(const g of selection.groups??[])warnings.push('Tramo '+(i+1)+' ('+direction+'): cobro conjunto '+g.names.join(' / ')+'. Revise condiciones; no se aplica descuento automático.');
     for(const x of selection.entries)if(x.restriction)warnings.push(x.name+': '+x.restriction+'. La ruta no ha sido validada para camiones.');
    }
+  }
+  }
+  if((leg.settings.tollMode??'auto')==='auto'&&leg.vehicle.profileVersion===3){
+   if(ot.missing.length)warnings.push('Tramo '+(i+1)+': subtotal de peajes incompleto: '+ot.missing.join(', ')+'.');
+   if(ot.entries.some(x=>x.enabled))warnings.push('Tramo '+(i+1)+': peajes presupuestados por proximidad; paso y sentido no certificados.');
   }
   results.push({...leg,out,count,outbound,fixed,coldPrep,ot,
    cost:outbound.total+fixed+coldPrep});
@@ -171,8 +196,8 @@ export function calculateAgro(op,routes,catalog=[]){
   const seen=new Map(),groups=new Map();
   for(const l of results){
    for(const x of l[side].entries??[]){
-    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos ('+'ida'+'); revisa si corresponde a un solo paso.');seen.set(x.id,l.key);}
-    if(x.chargeGroup){const previous=groups.get(x.chargeGroup);if(previous&&previous.key!==l.key&&previous.id!==x.id)warnings.push('Grupo de cobro '+x.chargeGroup+' en varios tramos: verifica condiciones del segundo paso.');groups.set(x.chargeGroup,{key:l.key,id:x.id});}
+    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos; se presupuestan pasos separados fuera del límite de tramo.');seen.set(x.id,l.key);}
+    if(x.chargeGroup){const previous=groups.get(x.chargeGroup);if(previous&&previous.key!==l.key&&previous.id!==x.id)warnings.push('Grupo de cobro '+x.chargeGroup+' en varios tramos: no se presume descuento sin condiciones documentadas.');groups.set(x.chargeGroup,{key:l.key,id:x.id});}
    }
   }
  }
@@ -186,10 +211,9 @@ export function calculateAgro(op,routes,catalog=[]){
   const unloading=previous&&handling?incomingKg*p.nodeCosts.unloadingPerKg:0;
   const handleHours=(next&&handling?p.nodeCosts.loadingHours:0)+(previous&&handling?p.nodeCosts.unloadingHours:0);
   const wait=next&&op.mode==='continuo'&&i>0?row.hours:0;
-  const vehicleTime= (next&&handling?next.count*p.nodeCosts.loadingHours*next.vehicle.costFactor:0)+
-   (previous&&handling?previous.count*p.nodeCosts.unloadingHours*previous.vehicle.costFactor:0)+
-   (next?next.count*(wait+p.nodeCosts.waitingHours)*next.vehicle.costFactor:0);
-  const timeCost=vehicleTime*t.vehicleTimeCOPPerH;
+  const timeCost=(next&&handling?next.count*p.nodeCosts.loadingHours*fixedHour(next.vehicle,t):0)+
+   (previous&&handling?previous.count*p.nodeCosts.unloadingHours*fixedHour(previous.vehicle,t):0)+
+   (next?next.count*(wait+p.nodeCosts.waitingHours)*fixedHour(next.vehicle,t):0);
   const coldTime=next&&next.preservation==='refrigerado'?next.count*(p.nodeCosts.waitingHours+(handling?p.nodeCosts.loadingHours:0)+wait)*(next.vehicle.coldFuelLh/3.785*t.dieselCOPPerGallon+next.vehicle.coldEquipmentCOPH):0;
   return {...row,loading,unloading,timeCost,coldTime,handlingHours:handleHours,cost:row.cost+loading+unloading+timeCost+coldTime};
  });
@@ -206,5 +230,6 @@ export function calculateAgro(op,routes,catalog=[]){
  return {product:effectiveProduct(op),initialKg:plan.dispatch.netKg,initialUnits:plan.dispatch.units,kgPerPackage:plan.dispatch.kgPerPackage,initialGrossKg:plan.dispatch.grossKg,initialVolumeM3:plan.dispatch.volumeM3,firstLegUnits:plan.legs[0].units,firstLegGrossKg:plan.legs[0].kg+plan.legs[0].units*box.tareKg,firstLegVolumeM3:plan.legs[0].units*box.lengthM*box.widthM*box.heightM,addedKg,lossKg,transitLossKg,acceptedKg:plan.acceptedKg,
   nodes:rows,legs:results,totalVehicles,packageCost,nodeCost,transportCost,total,
   perKg:plan.acceptedKg>0?total/plan.acceptedKg:null,forwardHours,
+  incomplete:results.some(l=>l.vehicle.profileVersion===3&&(l.settings.tollMode??'auto')==='auto'&&(l.ot.missing.length>0||l.out.source!=='osrm'||!catalog.length)),
   outboundKm:sum(results.map(l=>l.out.distanceKm)),warnings:[...new Set(warnings)]};
 }

@@ -29,7 +29,8 @@ export function normalizeOsrmRoutes(data){
   if(!coords.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])))return [];
   return [{
     id:'osrm-'+index,source:'osrm',distanceKm:route.distance/1000,
-    durationMin:route.duration/60,coordinates:coords.map(([lng,lat])=>[lat,lng])
+    durationMin:route.duration/60,coordinates:coords.map(([lng,lat])=>[lat,lng]),
+    nodeIds:[...new Set((route.legs??[]).flatMap(l=>l.annotation?.nodes??[]).filter(n=>Number.isSafeInteger(n)&&n>0).map(String))]
   }];
  });
 }
@@ -42,7 +43,7 @@ export async function fetchRoadAlternatives(a,b,config){
  try{
   const coords=a.lng+','+a.lat+';'+b.lng+','+b.lat;
   const url='https://router.project-osrm.org/route/v1/driving/'+coords+
-   '?overview=full&geometries=geojson&steps=false&alternatives=true';
+   '?overview=full&geometries=geojson&steps=false&alternatives=true&annotations=nodes';
   const response=await fetch(url,{signal:controller.signal});
   if(!response.ok)throw Error('Servicio de rutas: '+response.status);
   const legs=normalizeOsrmRoutes(await response.json());

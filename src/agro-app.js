@@ -1,3 +1,5 @@
+import {operationalParameters,migrateOperational,profileRates} from './vehicle-model.js';
+import {enrichRoute} from './terrain-provider.js';
 import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,validateOperation,calculateAgro} from './agro-engine.js?v=12';
 import {defaults,validateParameters} from './config.js';
 import {nodeCostRows,roundedCostRows,legCostRows} from './result-detail.js?v=11';
@@ -6,9 +8,9 @@ import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode
 import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION,v8CategoryOptions} from './tolls.js?v=12';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
-let op=newOperation(),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
+let op=migrateOperational(newOperation()),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){validateParameters(saved.parameters);op=migrateDispatch(saved);delete op.returnPackaging;delete op.returnShare;for(const leg of Object.values(op.legs??{})){delete leg.returnRouteIndex;delete leg.manualBack;delete leg.tollBack;}if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs??{})){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){validateParameters(saved.parameters);op=migrateOperational(migrateDispatch(saved));delete op.returnPackaging;delete op.returnShare;for(const leg of Object.values(op.legs??{})){delete leg.returnRouteIndex;delete leg.manualBack;delete leg.tollBack;}if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs??{})){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}}}catch{}
 const save=()=>{op.tollCatalogVersion=TOLL_CATALOG_VERSION;try{op.quantity=dispatchFromPackages(op).netKg;}catch{op.quantity=null;}try{localStorage.setItem(KEY,JSON.stringify(op));}catch{}};
 const color=n=>n.role==='origen'?'origin':n.role==='destino'?'dest':'mid';
 const hex=n=>n.role==='origen'?'#0d8944':n.role==='destino'?'#86399b':'#09a4de';
@@ -98,7 +100,7 @@ function transportPanel(){
  '<section class="transport-general"><h3>Transporte de toda la ruta</h3>'+
  select('¿Usarás los mismos vehículos?','mode',op.mode,[['continuo','Sí, los mismos en toda la ruta'],['relevo','No, vehículos independientes por tramo']])+
  select(op.mode==='continuo'?'Tipo de vehículo':'Vehículo de referencia','vehicleId',op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name+' · '+fmt(v.payloadKg,0)+' kg']))+
- '<small>'+esc(v?.name??'')+' · '+fmt(v?.payloadKg??0,0)+' kg de carga útil</small>'+
+ '<small>'+esc(v?.name??'')+' · '+fmt(v?.payloadKg??0,0)+' kg operativos estimados. Sin dimensiones: mínimo por peso.</small>'+
  select('¿Cómo se conserva el producto durante el viaje?','preservation',op.preservation,preserveOptions)+
  number('Producto rechazado al llegar (%)','rejectPct',op.rejectPct,0,100)+
  '<small>No incluyas aquí las pérdidas que ya registraste durante el viaje.</small></section>'+
@@ -109,12 +111,12 @@ function transportPanel(){
  select('Conservación en este tramo','leg:'+pair.key+':preservation',s.preservation??'',[['','Igual a toda la ruta'],...preserveOptions])+
  number('Pérdida de producto durante el viaje (%)','leg:'+pair.key+':transitLossPct',s.transitLossPct??0,0,100)+
  select('Peajes','leg:'+pair.key+':tollMode',s.tollMode??'auto',[['auto','Automáticos según la ruta'],['manual','Ingresar el valor total']])+
- ((s.tollMode??'auto')==='manual'?'<div class="fields">'+number('Peajes ($ por vehículo)','leg:'+pair.key+':manualOut',s.manualOut??0)+'</div>':'<details><summary>Revisar peajes de este tramo</summary>'+tollEditor(pair.key)+'</details>')+'</section>':'');
+ ((s.tollMode??'auto')==='manual'?'<div class="fields">'+number('Peajes ($ por vehículo)','leg:'+pair.key+':manualOut',s.manualOut??0)+'</div>':'<details><summary>Detalle de peajes automáticos (ajuste opcional)</summary>'+tollEditor(pair.key)+'</details>')+'</section>':'');
 }
 function tollEditor(key){
  const row=routes[key];if(!row)return '<small>Ubica los lugares para consultar los peajes.</small>';
  const s=op.legs[key]??{},v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:s.vehicleId??op.vehicleId));
- return '<p class="plain-hint">Base Colombia 2026 V8. Los peajes encontrados se incluyen automáticamente con la tarifa de referencia del vehículo. Revisa las observaciones y ajusta la categoría o el valor si lo conoces. Una tarifa faltante no equivale a un peaje gratis.</p>'+['outbound'].map((direction,i)=>{
+ return '<p class="plain-hint">Base Colombia 2026 V8. Los peajes encontrados se incluyen automáticamente con la tarifa de referencia del vehículo. La categoría y el presupuesto se asignan automáticamente. Los ajustes son opcionales. Una tarifa faltante no equivale a un peaje gratis.</p>'+['outbound'].map((direction,i)=>{
   const field='tollOut',matches=matchTollsToRoute(row[direction],catalog,v?.tollCategory??'I');
   const sel=tollSelection(matches,s[field]??{},tollVehicleKey(v));
   return '<h3>Peajes · '+cop(sel.perTrip)+' por vehículo</h3>'+ (sel.entries.map(x=>{
@@ -124,7 +126,7 @@ function tollEditor(key){
    return '<div class="toll-edit"><label class="check"><input type="checkbox"'+data+' data-field="enabled" '+(x.enabled?'checked':'')+'>'+esc(x.name)+'</label>'+
    '<small>'+esc(x.department||'')+' · '+esc(x.v8?(x.documentedNoCharge?'Sin cobro según la base':x.rateCOP===null?'Sin tarifa disponible':'Tarifa estimada'):(x.routeUse==='REVISIÓN MANUAL'?'Revisar antes de incluir':'Candidato preliminar'))+' · '+esc(x.chargeStatus||'')+'</small>'+
    (x.direction?'<small>Sentido: '+esc(x.direction)+'</small>':'')+
-   '<label>Categoría en esta estación<select'+data+' data-field="category">'+(x.needsCategory?'<option value="" '+(!x.categoryResolved?'selected':'')+'>Elige la categoría según el vehículo</option>':'')+options+'</select></label>'+
+   '<label>Categoría en esta estación<select'+data+' data-field="category">'+(x.needsCategory?'<option value="" '+(!x.categoryResolved?'selected':'')+'>Sin categoría estimable</option>':'')+options+'</select></label>'+
    '<label>Tarifa por vehículo ($)<input type="number" min="0" step="1"'+data+' data-field="rateCOP" value="'+esc(x.rateCOP??'')+'" placeholder="Sin tarifa de referencia"></label>'+
    '<small>'+esc(x.rateOrigin)+' · '+esc(x.tariffDate||x.reportedThrough||'Fecha sin confirmar')+'</small>'+
    (x.observation?'<p class="warn toll-observation">'+esc(x.observation)+'</p>':'')+(x.rule?'<p class="warn">'+esc(x.rule)+'</p>':'')+(x.restriction?'<p class="warn">'+esc(x.restriction)+'</p>':'')+
@@ -161,7 +163,7 @@ function renderResult(){
   const data=roundedCostRows(rows,total);
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
  };
- const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'Por elegir',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):'Excluido por usuario')+(x.observation?' · '+x.observation:''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. Revisa las observaciones en Transporte; la cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
+ const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:'')+(x.osmTollNode?' · Nodo OSM en ruta':''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
  const tollTotal=r.legs.reduce((sum,l)=>sum+l.outbound.tolls,0),tollMissing=r.legs.reduce((sum,l)=>sum+l.ot.missing.length,0),tollReview=r.legs.reduce((sum,l)=>sum+(l.ot.review?.length??0),0);
  const generalRows=[
   {cells:['Servicios, cargue, descargue, espera y frío en los lugares'],cost:r.nodeCost},
@@ -169,7 +171,7 @@ function renderResult(){
   {cells:['Empaques'],cost:r.packageCost}
  ];
  summary.innerHTML='<div class="result-heading"><div><span class="eyebrow">RESULTADO DEL ENVÍO</span><h2 id="result-title">Resumen del envío</h2><p>'+esc(r.product)+' · '+fmt(r.initialUnits,0)+' empaques · '+esc(label(op.nodes[0]))+' → '+esc(label(op.nodes.at(-1)))+'</p></div><div class="node-tools"><button data-step="2">Editar servicios</button><button data-step="3">Editar transporte</button></div></div>'+
- '<div class="metrics">'+metric('Costo total del envío',cop(r.total),true)+metric('Costo por kilo recibido',cop(r.perKg))+metric('Producto recibido en buen estado',fmt(r.acceptedKg)+' kg')+metric('Vehículos requeridos',r.totalVehicles)+metric('Producto enviado',fmt(r.initialKg,3)+' kg')+metric('Distancia del recorrido',fmt(r.outboundKm)+' km')+metric('Tiempo estimado del envío',fmt(r.forwardHours)+' h')+metric('Peajes de todos los vehículos',cop(tollTotal))+'</div>'+((tollMissing||tollReview)?'<p class="warn toll-observation">'+(tollMissing?fmt(tollMissing,0)+' tarifas sin valor estimable. ':'')+'Se debe confirmar valor, sentido u otro. <button data-step="3">Revisar peajes</button></p>':'');
+ '<div class="metrics">'+metric(r.incomplete?'Subtotal del envío (incompleto)':'Costo total estimado del envío',cop(r.total),true)+metric(r.incomplete?'Subtotal por kilo recibido':'Costo por kilo recibido',cop(r.perKg))+metric('Producto recibido en buen estado',fmt(r.acceptedKg)+' kg')+metric('Vehículos requeridos',r.totalVehicles)+metric('Producto enviado',fmt(r.initialKg,3)+' kg')+metric('Distancia del recorrido',fmt(r.outboundKm)+' km')+metric('Tiempo estimado del envío',fmt(r.forwardHours)+' h')+metric('Peajes de todos los vehículos',cop(tollTotal))+'</div>'+((tollMissing||tollReview)?'<p class="warn toll-observation">'+(tollMissing?fmt(tollMissing,0)+' tarifas sin valor estimable. ':'')+'Presupuesto condicionado; el cálculo no requiere revisión manual.</p>':'');
  breakdown.innerHTML='<div class="result-card"><h2>Distribución del costo total</h2>'+costTable(['Concepto','Costo'],generalRows,r.total,'Total del envío')+
  '<h3>Cantidades del envío</h3><p>Despacho configurado: '+fmt(r.initialUnits,0)+' empaques × '+fmt(r.kgPerPackage,3)+' kg = '+fmt(r.initialKg,3)+' kg netos. Peso total con empaques: '+fmt(r.initialGrossKg,3)+' kg; volumen exterior: '+fmt(r.initialVolumeM3,3)+' m³.</p><p>Primer tramo: '+fmt(r.firstLegUnits,0)+' empaques · '+fmt(r.firstLegGrossKg,3)+' kg brutos · '+fmt(r.firstLegVolumeM3,3)+' m³.</p><p>'+fmt(r.initialKg)+' kg iniciales + '+fmt(r.addedKg)+' kg agregados − '+fmt(r.lossKg)+' kg perdidos o rechazados = '+fmt(r.acceptedKg)+' kg recibidos en buen estado.</p><p>Distancia: '+fmt(r.outboundKm)+' km · tiempo del envío: '+fmt(r.forwardHours)+' h.</p></div>'+
  '<div class="result-card"><h2>Costos por lugar</h2><p>El costo de cada lugar incluye los servicios elegidos y las operaciones necesarias para recibir, preparar o despachar la carga.</p>'+
@@ -179,8 +181,8 @@ function renderResult(){
  '<p class="detail-note">El costo del vehículo durante las operaciones y esperas no es un cobro adicional al total: ya está incluido. Las horas de los servicios y las del vehículo pueden coincidir; no se deben sumar como duración del envío.</p></details>').join('')+'</div>'+
  '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Tipo de vehículo','Vehículos','Distancia km','Kg perdidos','Peajes de todos los vehículos','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls),cop(l.cost)]))+
  r.legs.map(l=>'<details class="leg-cost-detail"><summary>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+' <strong>'+cop(l.cost)+'</strong></summary>'+
- costTable(['Componente','Costo'],legCostRows(l).map(x=>({cells:[x.name],cost:x.cost})),l.cost,'Costo total del tramo')+tollTable(l)+'</details>').join('')+'</div>'+
- '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Puedes ajustar las condiciones de las vías. El cálculo toma como referencia SICE-TAC. Registra cada pérdida una sola vez. La transformación se cobra como servicio, sin cambiar el producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
+ costTable(['Componente','Costo'],legCostRows(l).map(x=>({cells:[x.name],cost:x.cost})),l.cost,'Costo del tramo')+(l.outbound.terrain?'<h3>Caracterización del terreno</h3>'+tbl(['Condición','km'],Object.entries(l.outbound.terrain.km).map(([k,d])=>[k,fmt(d,2)]))+'<p>Fuente geográfica: '+esc(l.outbound.terrain.method??'Consumo de referencia (sin caracterización disponible)')+'. Cobertura: '+fmt(l.outbound.coverage*100,1)+' %. Sensibilidad del combustible / energía: '+cop(l.outbound.energyLow)+' – '+cop(l.outbound.energyHigh)+'. Costo fijo: '+cop(l.outbound.rates.fixedHour)+'/h; desgaste: '+cop(l.outbound.rates.wear)+'/km.</p>':'')+tollTable(l)+'</details>').join('')+'</div>'+
+ '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Modelo paramétrico propio inspirado en SICE-TAC; no es una tarifa oficial. Los perfiles vehiculares son escenarios, no homologaciones. Registra cada pérdida una sola vez. La transformación se cobra como servicio, sin cambiar el producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
 }
 function recalc(){
  try{result=calculateAgro(op,routes,catalog);error();}catch(e){result=null;if(step===4)error(e.message);}
@@ -221,7 +223,7 @@ function draw(){
  const s=op.legs[key]??{},points=new Map();
  for(const [dir,f] of [['outbound','tollOut']]){
   const sel=tollSelection(matchTollsToRoute(row[dir],catalog,v?.tollCategory??'I'),s[f]??{},tollVehicleKey(v));
-  for(const t of sel.entries){const p=points.get(t.id)??{t,labels:[],included:false};p.labels.push((s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'revisar / no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP)));if(t.observation)p.labels.push(t.observation);p.included||=t.enabled&&t.rateCOP!==null;points.set(t.id,p);}
+  for(const t of sel.entries){const p=points.get(t.id)??{t,labels:[],included:false};p.labels.push((s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP)));if(t.observation)p.labels.push(t.observation);p.included||=t.enabled&&t.rateCOP!==null;points.set(t.id,p);}
  }
  for(const {t,labels,included} of points.values())L.circleMarker([t.lat,t.lng],{radius:5,color:'#fff',weight:1,fillColor:t.observation?'#d18b29':included?'#b18c14':'#8491a5',fillOpacity:1}).bindTooltip(esc(t.name)+' · '+esc(labels.join(' · '))).addTo(layers);
  }
@@ -248,6 +250,14 @@ async function ensureMap(){
 function choose(key,i){
  if(!choices[key]?.[i])return;legSettings(key).routeIndex=i;routes[key].outbound=choices[key][i];save();fitNeeded=true;draw();renderOptions();recalc();
  if(step===3)renderPanel();
+ void characterize(key,choices[key][i],sequence);
+}
+async function characterize(key,route,token){
+ if(!route||route.source!=='osrm'||route.terrain)return;
+ const terrain=await enrichRoute(route).catch(()=>null);
+ if(token!==sequence||!terrain)return;
+ route.terrain=terrain;
+ if(routes[key]?.outbound===route){recalc();draw();}
 }
 async function refresh(){
  const token=++sequence;routes={};choices={};fitNeeded=true;
@@ -268,8 +278,9 @@ async function refresh(){
  if(options[0].source==='osrm')s.routeIndex=idx;
  routes[key]={outbound:options[idx]};}
  save();fitNeeded=true;draw();renderOptions();recalc();
- status(Object.values(routes).every(x=>x.outbound.source==='osrm')?'Ruta actualizada.':'Al menos un tramo tiene distancia aproximada. Revisa los peajes.');
+ status(Object.values(routes).every(x=>x.outbound.source==='osrm')?'Ruta actualizada.':'Al menos un tramo tiene distancia aproximada; cobertura de peajes incompleta.');
  if(step===3)renderPanel();
+ for(const {key} of pairs)void characterize(key,routes[key]?.outbound,token);
 }
 function invalidateAdjacent(id){
  for(const {a,b,key} of routePairs())if(a.id===id||b.id===id){
@@ -307,9 +318,9 @@ function applyField(el){
 function advancedFields(){
  const p=advancedDraft;const fields=(path,specs)=>'<div class="fields">'+specs.map(([k,n])=>'<label>'+esc(n)+'<input type="number" min="0" step="any" data-param="'+path+'.'+k+'" value="'+esc(path.split('.').reduce((x,y)=>x[y],p)[k])+'"></label>').join('')+'</div>';
  $('advanced-fields').innerHTML='<p>Puedes ajustar estos valores a los costos y condiciones de tu envío.</p>'+
- '<details open><summary>Operaciones y transporte</summary>'+fields('nodeCosts',[['loadingPerKg','Cargue COP/kg'],['unloadingPerKg','Descargue COP/kg'],['loadingHours','Horas de cargue'],['unloadingHours','Horas de descargue'],['waitingHours','Espera por salida (h)']])+fields('transport',[['dieselCOPPerGallon','ACPM COP/galón'],['serviceFixedCOP','Costo fijo por vehículo ($)'],['vehicleTimeCOPPerH','Tiempo COP/h'],['repairsCOPPerKm','Partes COP/km'],['tiresCOPPerKm','Llantas COP/km'],['lubricantsCOPPerKm','Insumos COP/km'],['routeMultiplier','Factor de combustible'],['refrigeratedPreCoolH','Preparación de frío (h)'],['fallbackDistanceMultiplier','Factor distancia aproximada'],['fallbackSpeedKmh','Velocidad aproximada (km/h)']])+fields('transport.baseFuelKmPerGallon',[['flat','Plano km/gal'],['rolling','Ondulado km/gal'],['mountain','Montaña km/gal']])+fields('transport.terrainMix',[['flat','Fracción plano'],['rolling','Fracción ondulado'],['mountain','Fracción montaña']])+'<small>Las tres proporciones deben sumar 1 (100 %).</small><label>Superficie vial<select data-param="transport.roadSurface">'+option('pavimentada','Pavimentada',p.transport.roadSurface)+option('afirmada','Afirmada',p.transport.roadSurface)+'</select></label>'+fields('transport.surfaceFuelFactor',[['pavimentada','Factor pavimentada'],['afirmada','Factor afirmada']])+'</details>'+
+ '<details open><summary>Operaciones y transporte</summary>'+fields('nodeCosts',[['loadingPerKg','Cargue COP/kg'],['unloadingPerKg','Descargue COP/kg'],['loadingHours','Horas de cargue'],['unloadingHours','Horas de descargue'],['waitingHours','Espera por salida (h)']])+fields('transport',[['dieselCOPPerGallon','ACPM COP/galón'],['fallbackDistanceMultiplier','Factor distancia aproximada'],['fallbackSpeedKmh','Velocidad aproximada (km/h)']])+fields('transport.economy',[['gasolineCOPPerGallon','Gasolina COP/galón'],['electricCOPPerKWh','Electricidad COP/kWh'],['salaryCOP','Salario base COP/mes'],['transportAidCOP','Auxilio COP/mes'],['laborProvision','Provisión laboral (fracción)'],['annualRate','Tasa real anual (fracción)'],['residual','Residual (fracción)'],['maintenanceFraction','Mantenimiento anual (fracción)'],['contingency','Imprevistos (fracción)'],['movingShare','Fracción horas en movimiento'],['chargeEfficiency','Eficiencia recarga'],['batteryReserve','Reserva batería']])+'</details>'+
  p.packaging.map((x,i)=>'<details><summary>'+esc(x.name)+'</summary>'+fields('packaging.'+i,[['capacityKg','Kg por empaque'],['tareKg','Peso vacío (kg)'],['lengthM','Largo m'],['widthM','Ancho m'],['heightM','Alto m'],['maxStack','Apilamiento'],['purchaseCOP','Precio de compra ($)'],['cycles','Número de usos'],['replacementPct','Reposición %']])+'</details>').join('')+
- p.vehicles.map((x,i)=>'<details><summary>'+esc(x.name)+'</summary>'+fields('vehicles.'+i,[['payloadKg','Carga útil kg'],['volumeM3','Volumen útil m³'],['lengthM','Largo m'],['widthM','Ancho m'],['heightM','Alto m'],['costFactor','Factor de costo'],['coldFuelLh','Frío L/h'],['coldEquipmentCOPH','Frío equipo COP/h']])+'<label>Categoría de peaje<select data-param="vehicles.'+i+'.tollCategory">'+['I','II','III','IV','V','VI','VII'].map(c=>option(c,c,x.tollCategory)).join('')+'</select></label></details>').join('')+
+ p.vehicles.map((x,i)=>'<details><summary>'+esc(x.name)+'</summary>'+fields('vehicles.'+i,[['payloadKg','Carga útil kg'],['volumeM3','Volumen útil m³ (0 si desconocido)'],['lengthM','Largo m'],['widthM','Ancho m'],['heightM','Alto m'],['investmentCOP','Inversión vehículo COP'],['bodyCOP','Adecuación COP'],['lifeMonths','Vida meses'],['salaryFactor','Factor salario'],['soatAnnual','SOAT anual'],['hoursMonth','Horas productivas mes'],['plannedKmYear','Kilometraje anual plan'],['otherFixedMonth','Otros fijos mes'],['consumption','Consumo ('+x.consumptionUnit+')']])+'<small>'+esc(x.consumptionEvidence)+'</small></details>').join('')+
  '<details><summary>Fuentes</summary><p><a href="https://doi.org/10.21930/agrosavia.manual.7408041" target="_blank" rel="noopener">AGROSAVIA–RAP-E (2025), manual de mango</a> · páginas 48–62 y 63–75. Servicios específicos; empaques y conservación.</p><p><a href="https://sicetac.mintransporte.gov.co/" target="_blank" rel="noopener">SICE-TAC</a> · marco metodológico de costos. Los importes y los rendimientos son ajustables.</p></details>';
 }
 function setParam(path,value){const keys=path.split('.'),last=keys.pop(),target=keys.reduce((x,y)=>x[y],advancedDraft);target[last]=value;}
@@ -349,11 +360,11 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const el=e.target;if(['packageKg','packageCount'].includes(el.dataset.op)){op[el.dataset.op]=el.value.trim()===''?null:Number(el.value);save();updateDispatchSummary();return;}if(!el.matches('[data-location]'))return;const n=byId(el.dataset.location);if(!n||el.value===n.name)return;n.name=el.value;n.lat=null;n.lng=null;invalidateAdjacent(n.id);save();renderChain();void refresh();});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-location]')){e.preventDefault();void search(e.target.dataset.location);}});
 $('next').onclick=()=>go(step+1);$('prev').onclick=()=>go(step-1);
-$('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=newOperation(op.parameters);step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
+$('reset').onclick=()=>{if(confirm('¿Crear una operación nueva? Se conservan los parámetros técnicos.')){op=migrateOperational(newOperation(op.parameters));step=0;activeNode='origin';activeLeg=null;save();renderPanel();void refresh();}};
 $('retry-map').onclick=()=>{if(map){baseTiles(false);fitMap();}else void ensureMap();void refresh();};
 $('advanced-open').onclick=()=>{advancedDraft=structuredClone(op.parameters);$('advanced-error').textContent='';advancedFields();$('advanced').showModal();};
 $('advanced-close').onclick=()=>$('advanced').close();
-$('advanced-restore').onclick=()=>{advancedDraft=defaults().parameters;advancedFields();};
+$('advanced-restore').onclick=()=>{advancedDraft=operationalParameters(defaults().parameters);advancedFields();};
 $('advanced-apply').onclick=()=>{
  try{validateParameters(advancedDraft);const candidate={...op,parameters:advancedDraft};if(op.packageKg!==null&&op.packageCount!==null)dispatchFromPackages(candidate);else if(op.packageKg!==null&&op.packageKg>effectivePackaging(candidate).capacityKg)throw Error('La capacidad del empaque es inferior al peso configurado.');const old=op.parameters.transport;op.parameters=structuredClone(advancedDraft);save();$('advanced').close();
  // No sustituir geometrías viales ni la alternativa elegida por editar tarifas.
@@ -363,4 +374,4 @@ $('advanced-apply').onclick=()=>{
  catch(e){$('advanced-error').textContent=e.message;}
 };
 save();renderPanel();void ensureMap();void refresh();
-fetch(new URL('../assets/peajes-colombia-2026-v8.geojson?v=12',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=parseTollCatalog(j);draw();recalc();if(step===3)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; puede introducir valores manuales.'));
+fetch(new URL('../assets/peajes-colombia-2026-v8.geojson?v=12',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=parseTollCatalog(j);draw();recalc();if(step===3)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; el subtotal se marcará incompleto.'));

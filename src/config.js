@@ -1,3 +1,4 @@
+import {validateProfile} from './vehicle-model.js';
 /**
  * GeoFlujo Mango · configuración inicial de referencia.
  * Las tarifas estimadas no equivalen a cotizaciones ni a resultados oficiales de SICE-TAC.
@@ -133,7 +134,8 @@ export function validateParameters(p){
    if(!Number.isInteger(x.maxStack)||!Number.isInteger(x.cycles))throw Error('Apilamiento y usos deben ser enteros.');
  }
  for(const x of p.vehicles){
-   for(const k of ['payloadKg','volumeM3','lengthM','widthM','heightM','costFactor'])positive(x[k],'Vehículo '+x.name+' / '+k);
+   if(x.profileVersion===3){validateProfile(x,t.economy);for(const k of ['volumeM3','lengthM','widthM','heightM'])nonneg(x[k],'Vehículo '+x.name+' / '+k);}
+   else for(const k of ['payloadKg','volumeM3','lengthM','widthM','heightM','costFactor'])positive(x[k],'Vehículo '+x.name+' / '+k);
    for(const k of ['coldFuelLh','coldEquipmentCOPH'])nonneg(x[k],'Vehículo '+x.name+' / '+k);
    if(!['I','II','III','IV','V','VI','VII'].includes(x.tollCategory))throw Error('Categoría de peaje desconocida.');
  }
