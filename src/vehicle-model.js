@@ -99,6 +99,6 @@ export function operationalTravel(route,v,count,t,tolls,cold){
  const energy=energyCost(terrain,v.terrainGroup,rates.consumption,rates.price);
  if(count>0&&v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
  if(count>0&&v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
- const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:cold?h*(v.coldFuelLh/3.785411784*t.dieselCOPPerGallon+v.coldEquipmentCOPH)*count:0,tolls:tolls.perTrip*count};
+ const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:v.coldScenario?h*((cold?v.coldFuelLh/3.785411784*t.dieselCOPPerGallon:0)+v.coldEquipmentCOPH)*count:0,tolls:tolls.perTrip*count};
  return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates,batteryHighKWh:v.energy==='Electricidad'&&count>0?energy.highCOP/rates.price*t.economy.chargeEfficiency:0};
 }

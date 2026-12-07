@@ -3,17 +3,17 @@ import {compileProfileMatrix} from './profile-tolls.js';
 import {newResourceService,hasResource} from './service-model.js';
 import {operationalParameters,migrateOperational,profileRates} from './vehicle-model.js';
 import {enrichRoute} from './terrain-provider.js';
-import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,validateOperation,calculateAgro} from './agro-engine.js?v=12';
+import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,effectiveProduct,effectivePackaging,dispatchFromPackages,migrateDispatch,validateOperation,calculateAgro} from './agro-engine.js?v=13';
 import {defaults,validateParameters} from './config.js';
-import {nodeCostRows,roundedCostRows,legCostRows} from './result-detail.js?v=11';
+import {nodeCostRows,roundedCostRows,legCostRows} from './result-detail.js?v=12';
 import {hasPoint,fetchRoadAlternatives,lineFallback} from './routing.js';
 import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode.js';
-import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION,v8CategoryOptions} from './tolls.js?v=12';
+import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION,v8CategoryOptions} from './tolls.js?v=13';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
 let op=migrateOperational(newOperation()),step=0,activeNode='origin',activeLeg=null,routes={},choices={},catalog=[],sequence=0,placement=null,fitNeeded=true;
 let map=null,layers=null,marks=null,tiles=null,mapLoading=null,alternativeTiles=false,result=null,advancedDraft=null;
-try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){const migrated=migrateOperational(migrateDispatch(saved));validateParameters(migrated.parameters);op=migrated;delete op.returnPackaging;delete op.returnShare;for(const leg of Object.values(op.legs??{})){delete leg.returnRouteIndex;delete leg.manualBack;delete leg.tollBack;}if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs??{})){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved?.nodes?.length>=2&&saved.parameters){const migrated=migrateOperational(migrateDispatch(saved));validateParameters(migrated.parameters);op=migrated;delete op.returnPackaging;delete op.returnShare;for(const leg of Object.values(op.legs??{})){delete leg.returnRouteIndex;delete leg.manualBack;if(op.cycleMode!=='dedicado')delete leg.tollBack;}if(op.tollCatalogVersion!==TOLL_CATALOG_VERSION){for(const s of Object.values(op.legs??{})){delete s.tollOut;delete s.tollBack;}op.tollCatalogVersion=TOLL_CATALOG_VERSION;}}}catch{}
 const save=()=>{op.tollCatalogVersion=TOLL_CATALOG_VERSION;try{op.quantity=dispatchFromPackages(op).netKg;}catch{op.quantity=null;}try{localStorage.setItem(KEY,JSON.stringify(op));}catch{}};
 const color=n=>n.role==='origen'?'origin':n.role==='destino'?'dest':'mid';
 const hex=n=>n.role==='origen'?'#0d8944':n.role==='destino'?'#86399b':'#09a4de';
@@ -104,6 +104,8 @@ function transportPanel(){
  select('¿Usarás los mismos vehículos?','mode',op.mode,[['continuo','Sí, los mismos en toda la ruta'],['relevo','No, vehículos independientes por tramo']])+(op.mode==='relevo'?select('Empaques entre tramos','reusePackaging',String(op.reusePackaging??false),[['true','Conservar empaques'],['false','Empaques independientes']]):'')+
  select(op.mode==='continuo'?'Tipo de vehículo':'Vehículo de referencia','vehicleId',op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name+' · '+fmt(v.payloadKg,0)+' kg']))+
  '<small>'+esc(v?.name??'')+' · '+fmt(v?.payloadKg??0,0)+' kg operativos estimados · carrocería de referencia.</small>'+
+ select('Alcance del vehículo','cycleMode',op.cycleMode??'ida',[['ida','Solo entrega (ida)'],['dedicado','Vehículo dedicado (ida y vuelta vacío)']])+
+ select('Modalidad económica','contractMode',op.contractMode??'propio',[['propio','Costo operativo propio'],['contratado','Contratación estimada con recargo']])+(op.contractMode==='contratado'?number('Recargo comercial (%)','commercialPct',op.commercialPct??0,0,100)+'<small>Sobre costos del vehículo, sin peajes ni servicios de terceros. No equivale a una cotización.</small>':'')+
  select('¿Cómo se conserva el producto durante el viaje?','preservation',op.preservation,preserveOptions)+
  number('Producto rechazado al llegar (%)','rejectPct',op.rejectPct,0,100)+
  '<small>Frío: escenario ilustrativo solo para camiones livianos compatibles; no certifica temperatura. No incluyas aquí las pérdidas que ya registraste durante el viaje.</small></section>'+
@@ -167,18 +169,18 @@ function renderResult(){
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
  };
  const tollTable=l=>'<h3>Eventos de paso por peajes</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Km aprox.','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,fmt(x.position*l.out.distanceKm,1),x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:'')+(x.osmTollNode?' · Nodo OSM en ruta':''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
- const tollTotal=r.legs.reduce((sum,l)=>sum+l.outbound.tolls,0),tollMissing=r.legs.reduce((sum,l)=>sum+l.ot.missing.length,0),tollReview=r.legs.reduce((sum,l)=>sum+(l.ot.review?.length??0),0);
+ const tollTotal=r.legs.reduce((sum,l)=>sum+l.outbound.tolls+(l.returning?.tolls??0),0),tollMissing=r.legs.reduce((sum,l)=>sum+l.ot.missing.length+(l.bt?.missing.length??0),0),tollReview=r.legs.reduce((sum,l)=>sum+(l.ot.review?.length??0),0);
  const generalRows=[
   {cells:['Servicios y manipulación en lugares'],cost:r.nodeCost-r.nodes.reduce((s,n)=>s+n.timeCost+n.coldTime,0)},
-  {cells:['Tiempo fijo de los vehículos'],cost:r.legs.reduce((s,l)=>s+l.outbound.time+l.fixed,0)+r.nodes.reduce((s,n)=>s+n.timeCost,0)},
-  {cells:['Energía y desgaste'],cost:r.legs.reduce((s,l)=>s+l.outbound.fuel+l.outbound.parts+l.outbound.tires+l.outbound.supplies,0)},
-  {cells:['Conservación frigorífica'],cost:r.legs.reduce((s,l)=>s+l.outbound.cold+l.coldPrep,0)+r.nodes.reduce((s,n)=>s+n.coldTime,0)},
+  {cells:['Tiempo fijo de los vehículos'],cost:r.legs.reduce((s,l)=>s+l.outbound.time+(l.returning?.time??0)+l.fixed,0)+r.nodes.reduce((s,n)=>s+n.timeCost,0)},
+  {cells:['Energía y desgaste'],cost:r.legs.reduce((s,l)=>s+l.outbound.fuel+l.outbound.parts+l.outbound.tires+l.outbound.supplies+(l.returning?l.returning.fuel+l.returning.parts+l.returning.tires+l.returning.supplies:0),0)},
+  {cells:['Conservación frigorífica'],cost:r.legs.reduce((s,l)=>s+l.outbound.cold+(l.returning?.cold??0)+l.coldPrep,0)+r.nodes.reduce((s,n)=>s+n.coldTime,0)},
   {cells:['Peajes'],cost:tollTotal},
-  {cells:['Empaques'],cost:r.packageCost}
+  {cells:['Empaques'],cost:r.packageCost},...(op.contractMode==='contratado'?[{cells:['Recargo comercial'],cost:r.commercialCost}]:[])
  ];
- const pending=r.legs.some(l=>l.out.terrainPending);const quality=pending?'Caracterizando rutas; el presupuesto puede actualizarse automáticamente.':'Estimación con la información disponible.';
+ const pending=r.legs.some(l=>l.out.terrainPending||l.back?.terrainPending);const quality=pending?'Caracterizando rutas; el presupuesto puede actualizarse automáticamente.':'Estimación con la información disponible.';
  summary.innerHTML='<div class="result-heading"><div><span class="eyebrow">RESULTADO DEL ENVÍO</span><h2 id="result-title">Resumen del envío</h2><p>'+esc(r.product)+' · '+fmt(r.initialUnits,0)+' empaques · '+esc(label(op.nodes[0]))+' → '+esc(label(op.nodes.at(-1)))+'</p></div><div class="node-tools"><button data-step="2">Editar servicios</button><button data-step="3">Editar transporte</button></div></div>'+
- '<p role="status" class="detail-note">'+esc(quality)+'</p><div class="metrics">'+metric(r.incomplete?'Subtotal del envío (incompleto)':'Costo total estimado del envío',cop(r.total),true)+metric(r.incomplete?'Subtotal por kilo recibido':'Costo por kilo recibido',cop(r.perKg))+metric('Producto recibido en buen estado',fmt(r.acceptedKg)+' kg')+metric('Vehículos requeridos',r.totalVehicles)+metric('Producto enviado',fmt(r.initialKg,3)+' kg')+metric('Distancia del recorrido',fmt(r.outboundKm)+' km')+metric('Tiempo estimado del envío',fmt(r.forwardHours)+' h')+metric('Peajes de todos los vehículos',cop(tollTotal))+'</div>'+((r.incomplete||tollMissing||tollReview)?'<p class="warn toll-observation">'+(tollMissing?fmt(tollMissing,0)+' tarifas sin valor estimable. ':'')+(r.incomplete?'Hay componentes sin valor estimable; se presenta un subtotal. ':'')+'Presupuesto condicionado; el cálculo no requiere revisión manual.</p>':'');
+ '<p role="status" class="detail-note">'+esc(quality)+'</p><div class="metrics">'+metric(r.incomplete?'Subtotal del envío (incompleto)':'Costo total estimado del envío',cop(r.total),true)+metric(r.incomplete?'Subtotal por kilo recibido':'Costo por kilo recibido',cop(r.perKg))+metric('Producto recibido en buen estado',fmt(r.acceptedKg)+' kg')+metric('Vehículos requeridos',r.totalVehicles)+metric('Producto enviado',fmt(r.initialKg,3)+' kg')+metric('Distancia del recorrido',fmt(r.outboundKm)+' km')+metric('Tiempo estimado del envío',fmt(r.forwardHours)+' h')+metric('Peajes de todos los vehículos',cop(tollTotal))+(r.returnKm===undefined?'':metric('Distancia ciclo completo',fmt(r.outboundKm+r.returnKm)+' km')+metric('Costo vuelta sin carga',cop(r.returnCost))+metric('Tiempo ciclo completo',fmt(r.forwardHours+r.returnHours)+' h'))+'</div>'+((r.incomplete||tollMissing||tollReview)?'<p class="warn toll-observation">'+(tollMissing?fmt(tollMissing,0)+' tarifas sin valor estimable. ':'')+(r.incomplete?'Hay componentes sin valor estimable; se presenta un subtotal. ':'')+'Presupuesto condicionado; el cálculo no requiere revisión manual.</p>':'');
  breakdown.innerHTML='<div class="result-card"><h2>Distribución del costo calculado</h2>'+costTable(['Concepto','Costo'],generalRows,r.total,r.incomplete?'Subtotal incompleto':'Total del envío')+
  '<h3>Cantidades del envío</h3><p>Despacho configurado: '+fmt(r.initialUnits,0)+' empaques × '+fmt(r.kgPerPackage,3)+' kg = '+fmt(r.initialKg,3)+' kg netos. Peso total con empaques: '+fmt(r.initialGrossKg,3)+' kg; volumen exterior: '+fmt(r.initialVolumeM3,3)+' m³.</p><p>Primer tramo: '+fmt(r.firstLegUnits,0)+' empaques · '+fmt(r.firstLegGrossKg,3)+' kg brutos · '+fmt(r.firstLegVolumeM3,3)+' m³.</p><p>'+fmt(r.initialKg)+' kg iniciales + '+fmt(r.addedKg)+' kg agregados − '+fmt(r.lossKg)+' kg perdidos o rechazados = '+fmt(r.acceptedKg)+' kg recibidos en buen estado.</p><p>Distancia: '+fmt(r.outboundKm)+' km · tiempo del envío: '+fmt(r.forwardHours)+' h.</p></div>'+
  '<div class="result-card"><h2>Costos por lugar</h2><p>El costo de cada lugar incluye los servicios elegidos y las operaciones necesarias para recibir, preparar o despachar la carga.</p>'+
@@ -186,9 +188,9 @@ function renderResult(){
  r.nodes.map(n=>'<details class="node-cost-detail" data-node-cost="'+esc(n.id)+'"><summary>'+esc(n.name||n.role)+' · detalle de costos <strong>'+cop(n.cost)+'</strong></summary>'+
  costTable(['Concepto','Entrada kg','Salida kg','Horas','Costo'],nodeCostRows(n,op.parameters.nodeCosts).map(x=>({cells:[x.name,x.inputKg==null?'—':fmt(x.inputKg,3),x.outputKg==null?'—':fmt(x.outputKg,3),x.hours==null?'—':fmt(x.hours,2)],cost:x.cost})),n.cost,n.details.some(s=>s.missing)?'Subtotal del lugar':'Costo total del lugar')+
  '<p class="detail-note">El costo del vehículo durante las operaciones y esperas no es un cobro adicional al total: ya está incluido. Las horas de los servicios y las del vehículo pueden coincidir; no se deben sumar como duración del envío.</p></details>').join('')+'</div>'+
- '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Tipo de vehículo','Vehículos','Distancia km','Kg perdidos','Peajes de todos los vehículos','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls),cop(l.cost)]))+
+ '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Tipo de vehículo','Vehículos','Distancia km','Kg perdidos','Peajes de todos los vehículos','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls+(l.returning?.tolls??0)),cop(l.cost)]))+
  r.legs.map(l=>'<details class="leg-cost-detail"><summary>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+' <strong>'+cop(l.cost)+'</strong></summary>'+
- costTable(['Componente','Costo'],legCostRows(l).map(x=>({cells:[x.name],cost:x.cost})),l.cost,l.ot.missing.length?'Subtotal del tramo':'Costo del tramo')+(l.outbound.terrain?'<h3>Caracterización del terreno</h3>'+tbl(['Condición','km'],Object.entries(l.outbound.terrain.km).map(([k,d])=>[k,fmt(d,2)]))+'<p>Fuente geográfica: '+esc(l.outbound.terrain.method??'Consumo de referencia (sin caracterización disponible)')+'. Cobertura: '+fmt(l.outbound.coverage*100,1)+' %. Sensibilidad del combustible / energía: '+cop(l.outbound.energyLow)+' – '+cop(l.outbound.energyHigh)+'. Costo fijo: '+cop(l.outbound.rates.fixedHour)+'/h; desgaste: '+cop(l.outbound.rates.wear)+'/km.</p>':'')+tollTable(l)+'</details>').join('')+'</div>'+
+ costTable(['Componente','Costo'],legCostRows(l).map(x=>({cells:[x.name],cost:x.cost})),l.cost,(l.ot.missing.length||l.bt?.missing.length)?'Subtotal del tramo':'Costo del tramo')+(l.outbound.terrain?'<h3>Caracterización del terreno</h3>'+tbl(['Condición','km'],Object.entries(l.outbound.terrain.km).map(([k,d])=>[k,fmt(d,2)]))+'<p>Fuente geográfica: '+esc(l.outbound.terrain.method??'Consumo de referencia (sin caracterización disponible)')+'. Cobertura: '+fmt(l.outbound.coverage*100,1)+' %. Sensibilidad del combustible / energía: '+cop(l.outbound.energyLow)+' – '+cop(l.outbound.energyHigh)+'. Costo fijo: '+cop(l.outbound.rates.fixedHour)+'/h; desgaste: '+cop(l.outbound.rates.wear)+'/km.</p>':'')+tollTable(l)+(l.back?'<h3>Vuelta sin carga</h3><p>'+fmt(l.back.distanceKm,1)+' km · '+fmt(l.back.durationMin/60,2)+' h · peajes '+cop(l.returning.tolls)+'</p>'+tbl(['Estación','Categoría','Tarifa por vehículo'],l.bt.entries.filter(x=>x.enabled).map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP)])):'')+'</details>').join('')+'</div>'+
  '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Modelo paramétrico propio inspirado en SICE-TAC; no es una tarifa oficial. Los perfiles vehiculares son escenarios, no homologaciones. Registra cada pérdida una sola vez. La transformación se cobra como servicio, sin cambiar el producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
 }
 function recalc(){
@@ -207,7 +209,7 @@ function go(n){
 }
 function fitMap(){
  if(!map)return;const pts=op.nodes.filter(hasPoint).map(n=>[n.lat,n.lng]);
- const all=Object.values(routes).flatMap(x=>x.outbound?.coordinates??[]);
+ const all=Object.values(routes).flatMap(x=>[...(x.outbound?.coordinates??[]),...(x.returning?.coordinates??[])]);
  if(pts.length===0)map.setView([4.7,-74.3],7);else if(pts.length===1)map.setView(pts[0],10);
  else map.fitBounds(L.latLngBounds([...pts,...all]).pad(.10),{maxZoom:12,padding:[18,18]});
  fitNeeded=false;
@@ -226,11 +228,12 @@ function draw(){
  (choices[key]??[]).forEach((r,i)=>{if(r===row.outbound)return;
  L.polyline(r.coordinates,{color:'#9ba7b8',weight:4,opacity:.8}).on('click',()=>choose(key,i)).addTo(layers);});
  L.polyline(row.outbound.coordinates,{color:step===3&&key!==activeLeg?'#c8b7a9':'#e77932',weight:step===3&&key===activeLeg?8:5,opacity:step===3&&key!==activeLeg ? .45 : 1,dashArray:row.outbound.source==='osrm'?null:'8 6'}).on('click',()=>{if(step===3){activeLeg=key;renderPanel();draw();}}).addTo(layers);
+ if(row.returning)L.polyline(row.returning.coordinates,{color:'#7482a2',weight:3,dashArray:'5 7',opacity:.8}).bindTooltip('Vuelta sin carga').addTo(layers);
  const terrainColors={plano:'#438e70',ondulado:'#b9a04c',montana:'#c88045',urbano:'#678ab6',afirmado:'#9d7558',desconocido:'#8d95a3'};
  if(step===4&&row.outbound.terrain?.segments?.length){for(const seg of row.outbound.terrain.segments)L.polyline(seg.coordinates,{color:terrainColors[seg.costClass]??'#8d95a3',weight:5,opacity:.95}).bindTooltip(esc(seg.costClass)+' · '+fmt(seg.km,2)+' km').addTo(layers);}
  const v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:op.legs[key]?.vehicleId??op.vehicleId));
  const s=op.legs[key]??{},points=new Map();
- for(const [dir,f] of [['outbound','tollOut']]){
+ for(const [dir,f] of [['outbound','tollOut'],...(row.returning?[['returning','tollBack']]:[])]){
   const sel=tollSelection(matchTollsToRoute(row[dir],catalog,v?.tollCategory??'I'),s[f]??{},tollVehicleKey(v));
   for(const t of sel.entries){const p=points.get(t.id)??{t,labels:[],included:false};p.labels.push((s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP)));if(t.observation)p.labels.push(t.observation);p.included||=t.enabled&&t.rateCOP!==null;points.set(t.id,p);}
  }
@@ -264,34 +267,34 @@ function choose(key,i){
 async function characterize(key,route,token){
  if(!route||route.source!=='osrm'||route.terrain)return;
  route.terrainPending=true;recalc();
- const terrain=await enrichRoute(route,()=>token===sequence&&routes[key]?.outbound===route).catch(()=>null);
+ const terrain=await enrichRoute(route,()=>token===sequence&&(routes[key]?.outbound===route||routes[key]?.returning===route)).catch(()=>null);
  route.terrainPending=false;
- if(token!==sequence)return;if(!terrain){if(routes[key]?.outbound===route)recalc();return;}
+ if(token!==sequence)return;if(!terrain){if((routes[key]?.outbound===route||routes[key]?.returning===route))recalc();return;}
  route.terrain=terrain;
- if(routes[key]?.outbound===route){recalc();draw();}
+ if((routes[key]?.outbound===route||routes[key]?.returning===route)){recalc();draw();}
 }
 async function refresh(){
  const token=++sequence;routes={};choices={};fitNeeded=true;
  const pairs=routePairs();
  for(const {a,b,key} of pairs){if(!hasPoint(a)||!hasPoint(b))continue;
- const t=op.parameters.transport;routes[key]={outbound:lineFallback(a,b,t)};
+ const t=op.parameters.transport;routes[key]={outbound:lineFallback(a,b,t),...(op.cycleMode==='dedicado'?{returning:lineFallback(b,a,t)}:{})};
  }
  draw();renderOptions();recalc();
  if(!validPoints()){status('Ubica todos los lugares para calcular la ruta.');return;}
  status('Buscando los recorridos por carretera…');
  const t=structuredClone(op.parameters.transport);
  const response=await Promise.all(pairs.map(async({a,b,key})=>{
- const options=await fetchRoadAlternatives(a,b,t).catch(()=>[]);
- return {key,options:options.length?options:[lineFallback(a,b,t)]};}));
+ const [options,back]=await Promise.all([fetchRoadAlternatives(a,b,t).catch(()=>[]),op.cycleMode==='dedicado'?fetchRoadAlternatives(b,a,t).catch(()=>[]):Promise.resolve(null)]);
+ return {key,options:options.length?options:[lineFallback(a,b,t)],returning:back===null?null:back[0]??lineFallback(b,a,t)};}));
  if(token!==sequence)return;
- for(const {key,options} of response){choices[key]=options;
+ for(const {key,options,returning} of response){choices[key]=options;
  const s=legSettings(key);const idx=Number.isInteger(s.routeIndex)&&options[s.routeIndex]?s.routeIndex:0;
  if(options[0].source==='osrm')s.routeIndex=idx;
- routes[key]={outbound:options[idx]};}
+ routes[key]={outbound:options[idx],...(returning?{returning}:{})};}
  save();fitNeeded=true;draw();renderOptions();recalc();
- status(Object.values(routes).every(x=>x.outbound.source==='osrm')?'Ruta actualizada.':'Al menos un tramo tiene distancia aproximada; cobertura de peajes incompleta.');
+ status(Object.values(routes).every(x=>x.outbound.source==='osrm'&&(!x.returning||x.returning.source==='osrm'))?'Ruta actualizada.':'Al menos un tramo tiene distancia aproximada; cobertura de peajes incompleta.');
  if(step===3)renderPanel();
- for(const {key} of pairs)void characterize(key,routes[key]?.outbound,token);
+ for(const {key} of pairs){void characterize(key,routes[key]?.outbound,token);void characterize(key,routes[key]?.returning,token);}
 }
 function invalidateAdjacent(id){
  for(const {a,b,key} of routePairs())if(a.id===id||b.id===id){
@@ -323,8 +326,8 @@ function applyField(el){
  if(key.startsWith('svc:')){const [,id,j,k]=key.split(':');byId(id).services[+j][k]=k==='holdVehicle'?value==='true':value;if(k==='costMode')renderPanel();}
  else if(key.startsWith('leg:')){const [,k,f]=key.split(':');const s=legSettings(k);if(value==='')delete s[f];else s[f]=value;}
  else{op[key]=key==='reusePackaging'?value==='true':value;if(key==='product')op.rejectPct=value==='mango'?2.3:0;}
- save();recalc();draw();updateDispatchSummary();
- if(['product','mode','packagingId','ripeness','vehicleId'].includes(key)||key.endsWith(':tollMode')||key.endsWith(':vehicleId'))renderPanel();
+ save();if(key==='cycleMode'){renderPanel();void refresh();return;}recalc();draw();updateDispatchSummary();
+ if(['contractMode','product','mode','packagingId','ripeness','vehicleId'].includes(key)||key.endsWith(':tollMode')||key.endsWith(':vehicleId'))renderPanel();
 }
 function advancedFields(){
  const p=advancedDraft;const fields=(path,specs)=>'<div class="fields">'+specs.map(([k,n])=>'<label>'+esc(n)+'<input type="number" min="0" step="any" data-param="'+path+'.'+k+'" value="'+esc(path.split('.').reduce((x,y)=>x[y],p)[k])+'"></label>').join('')+'</div>';
@@ -380,7 +383,7 @@ $('advanced-apply').onclick=()=>{
  try{validateParameters(advancedDraft);const candidate={...op,parameters:advancedDraft};if(op.packageKg!==null&&op.packageCount!==null)dispatchFromPackages(candidate);else if(op.packageKg!==null&&op.packageKg>effectivePackaging(candidate).capacityKg)throw Error('La capacidad del empaque es inferior al peso configurado.');const old=op.parameters.transport;op.parameters=structuredClone(advancedDraft);save();$('advanced').close();
  // No sustituir geometrías viales ni la alternativa elegida por editar tarifas.
  const changed=old.fallbackDistanceMultiplier!==op.parameters.transport.fallbackDistanceMultiplier||old.fallbackSpeedKmh!==op.parameters.transport.fallbackSpeedKmh;
- if(changed){for(const {a,b,key} of routePairs()){const r=routes[key];if(!r)continue;if(r.outbound.source==='estimate'){r.outbound=lineFallback(a,b,op.parameters.transport);choices[key]=[r.outbound];}}}
+ if(changed){for(const {a,b,key} of routePairs()){const r=routes[key];if(!r)continue;if(r.outbound.source==='estimate'){r.outbound=lineFallback(a,b,op.parameters.transport);choices[key]=[r.outbound];}if(r.returning?.source==='estimate')r.returning=lineFallback(b,a,op.parameters.transport);}}
  renderPanel();recalc();draw();status('Cambios aplicados. Se conservaron tu envío y la ruta.');}
  catch(e){$('advanced-error').textContent=e.message;}
 };

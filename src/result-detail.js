@@ -11,10 +11,11 @@ export function nodeCostRows(n,params){
  return rows;
 }
 export function legCostRows(l){
- const labels={fuel:'Combustible',parts:l.vehicle.profileVersion===3?'Mantenimiento, desgaste e imprevistos':'Partes y mantenimiento',tires:'Llantas',supplies:'Insumos',time:'Tiempo de circulación',cold:'Refrigeración',tolls:'Peajes'};
+ const labels={fuel:l.vehicle.energy==='Electricidad'?'Energía eléctrica':'Combustible',parts:l.vehicle.profileVersion===3?'Mantenimiento, desgaste e imprevistos':'Partes y mantenimiento',tires:'Llantas',supplies:'Insumos',time:'Tiempo de circulación',cold:'Refrigeración',tolls:'Peajes'};
  const rows=[];
  for(const [key,name] of Object.entries(labels)){
   rows.push({name,direction:'Ida',cost:l.outbound[key]});
+  if(l.returning)rows.push({name:name+' · vuelta',direction:'Vuelta',cost:l.returning[key]});
  }
  rows.push({name:'Costo fijo del vehículo',direction:'Servicio',cost:l.fixed},{name:'Preparación del frío',direction:'Servicio',cost:l.coldPrep});
  return rows;
