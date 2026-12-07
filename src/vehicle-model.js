@@ -1,0 +1,71 @@
+import {energyCost,unknownTerrain,FACTORS} from './terrain.js';
+// Catálogo Perfiles_operativos.csv / Parámetros Vehiculares V2 (06/12/2026).
+// Capacidad operativa incluye empaques. No implica homologación ni dimensiones interiores.
+// id, familia, referencia, ejes, PBV, carga kg, energético, grupo, consumo, unidad,
+// inversión chasis COP, adecuación, vida meses, factor salario, SOAT, horas, km plan, otros fijos mes, clase peaje.
+const rows=[
+ ['MOTO_CAR','Motocarro · 0,5 t','Bajaj Maxima Cargo',3,null,450,'Gasolina','LIV',60,'km/gal',24230000,0,84,1,386900,176,24000,150000,'MOTO'],
+ ['VAN_N400','Furgoneta · 0,7–0,8 t','Chevrolet N400 Cargo',2,1920,620,'Gasolina','LIV',35,'km/gal',90560000,0,120,1,888400,176,30000,200000,'LIG'],
+ ['VAN_KANGOO','Furgoneta · 0,7–0,8 t','Renault Kangoo Express',2,1900,650,'Gasolina','LIV',35,'km/gal',80990000,0,120,1,888400,176,30000,200000,'LIG'],
+ ['PICK_SR','Pickup · 0,4–0,6 t','Toyota Hilux SR',2,2800,504,'Gasolina','LIV',22,'km/gal',196500000,1500000,120,1,1110300,176,30000,200000,'LIG'],
+ ['PICK_SRV','Pickup · 0,4–0,6 t','Toyota Hilux SRV',2,2910,389,'ACPM','LIV',29,'km/gal',259500000,1500000,120,1,946600,176,30000,200000,'LIG'],
+ ['MINI_1600','Minicamión · 1,7 t','Foton Minitruck 1600',2,2795,1330,'Gasolina','LIV',28,'km/gal',73990000,12000000,120,1,888400,176,40000,250000,'MINI'],
+ ['MINI_EW','Minicamión eléctrico · 1,3 t','Foton eWonder',2,2550,975,'Electricidad','LIV',23.3333333333,'kWh/100km',98990000,13000000,120,1,888400,176,40000,250000,'MINI'],
+ ['L_FHRXL','Camión liviano · 2,9 t','Foton FHR XL',2,5000,2240,'ACPM','RIG',19.94,'L/100km',97990000,22000000,120,1.2,888400,176,48000,300000,'C2P'],
+ ['L_FKR','Camión liviano · 3,5 t','Foton FKR',2,6000,2720,'ACPM','RIG',19.94,'L/100km',120990000,25000000,120,1.2,888400,176,48000,300000,'C2P'],
+ ['L_FPR','Camión liviano · 5 t','Foton FPR',2,7870,4000,'ACPM','RIG',19.94,'L/100km',139990000,30000000,120,1.2,1282800,176,48000,300000,'C2X'],
+ ['L_DPR','Camión liviano · 6 t','Dongfeng DPR',2,8800,4900,'ACPM','RIG',24.78,'L/100km',148990000,32000000,120,1.2,1282800,176,48000,300000,'C2X'],
+ ['L_FQR','Camión liviano · 6 t','Foton FQR',2,9010,5010,'ACPM','RIG',24.78,'L/100km',148990000,35000000,120,1.2,1282800,176,48000,300000,'C2X'],
+ ['S_C2','Camión rígido C2','Foton FRR XL Premium',2,15965,9825,'ACPM','RIG',24.78,'L/100km',194990000,45000000,120,1.5,1282800,176,60000,400000,'C2G'],
+ ['S_C3','Camión rígido C3','Chevrolet FVZ Largo',3,26500,16222,'ACPM','RIG',46.31,'L/100km',441000000,0,120,1.5,1621900,176,60000,450000,'C34'],
+ ['S_2S2','Articulado 2S2','Genérico 2 ejes + semi 2',4,32000,18000,'ACPM','T2',53.5,'L/100km',300000000,90000000,120,1.5,1621900,176,80000,500000,'C34'],
+ ['S_2S3','Articulado 2S3','Genérico 2 ejes + semi 3',5,40500,24000,'ACPM','T2',53.5,'L/100km',300000000,110000000,120,1.5,1621900,176,80000,500000,'C5'],
+ ['S_3S2','Articulado 3S2','Genérico 3 ejes + semi 2',5,48000,30000,'ACPM','T3',66.1,'L/100km',550000000,100000000,120,1.5,1621900,176,100000,600000,'C5'],
+ ['S_3S3','Articulado 3S3','Genérico 3 ejes + semi 3',6,52000,34000,'ACPM','T3',66.1,'L/100km',550000000,120000000,120,1.5,1621900,176,100000,600000,'C6']
+];
+export const VEHICLES=rows.map(([id,family,reference,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass])=>({
+ id,family,reference,name:family+' · '+reference+' · '+energy,axles,pbvKg,payloadKg,energy,terrainGroup,consumption,consumptionUnit,investmentCOP,bodyCOP,lifeMonths,salaryFactor,soatAnnual,hoursMonth,plannedKmYear,otherFixedMonth,tollClass,
+ tollCategory:({MOTO:'I',LIG:'I',MINI:'I',C2P:'III',C2X:'IV',C2G:'IV',C34:'V',C5:'VI',C6:'VII'})[tollClass],
+ volumeM3:0,lengthM:0,widthM:0,heightM:0,volumeUnverified:true,costFactor:1,coldCapable:false,coldFuelLh:0,coldEquipmentCOPH:0,batteryKWh:id==='MINI_EW'?42:0,profileVersion:3,
+ consumptionEvidence:id==='MOTO_CAR'||id==='MINI_1600'?'Supuesto':energy==='Electricidad'?'Catálogo nominal':terrainGroup==='LIV'?'Proxy UPME histórico':'UPME línea base 2024; proxy por configuración'
+}));
+export const ECONOMY={salaryCOP:1750905,transportAidCOP:249095,laborProvision:.4,residual:.15,annualRate:.08,maintenanceFraction:.05,contingency:.075,movingShare:.8,gasolineCOPPerGallon:16331,electricCOPPerKWh:900,chargeEfficiency:.9,batteryReserve:.2};
+export function operationalParameters(old){if(old.vehicles?.every(v=>v.profileVersion===3)&&old.vehicles.length===18&&old.transport.economy)return structuredClone(old);return {...structuredClone(old),vehicles:structuredClone(VEHICLES),transport:{...old.transport,economy:{...ECONOMY},serviceFixedCOP:0}};}
+const legacyMap={LIV:'L_FKR',C2:'S_C2',C3:'S_C3',TRACTO:'S_3S2'};
+export function migrateOperational(op){const old=op.parameters;op.parameters=operationalParameters(old);const ids=new Set(op.parameters.vehicles.map(v=>v.id));const map=id=>ids.has(id)?id:legacyMap[id]??'S_C2';op.vehicleId=map(op.vehicleId);for(const l of Object.values(op.legs??{}))if(l.vehicleId)l.vehicleId=map(l.vehicleId);return op;}
+const positive=(n)=>Number.isFinite(n)&&n>0;
+export function validateProfile(v,e){
+ for(const k of ['payloadKg','investmentCOP','lifeMonths','salaryFactor','hoursMonth','plannedKmYear','consumption'])if(!positive(v[k]))throw Error(v.name+' / parámetro inválido: '+k);
+ for(const k of ['bodyCOP','soatAnnual','otherFixedMonth'])if(!Number.isFinite(v[k])||v[k]<0)throw Error(v.name+' / parámetro inválido: '+k);
+ if(!FACTORS[v.terrainGroup]||!['Gasolina','ACPM','Electricidad'].includes(v.energy)||!['km/gal','L/100km','kWh/100km'].includes(v.consumptionUnit)||(v.energy==='Electricidad')!==(v.consumptionUnit==='kWh/100km'))throw Error('Energético incompatible');
+ for(const k of ['salaryCOP','gasolineCOPPerGallon','electricCOPPerKWh','chargeEfficiency','movingShare'])if(!positive(e?.[k]))throw Error('Parámetro económico inválido: '+k);
+ for(const k of ['transportAidCOP','laborProvision','residual','annualRate','maintenanceFraction','contingency','batteryReserve'])if(!Number.isFinite(e?.[k])||e[k]<0)throw Error('Parámetro económico inválido: '+k);
+ if(e.residual>=1||e.batteryReserve>=1||e.movingShare>1||e.chargeEfficiency>1)throw Error('Fracción económica fuera de rango');
+}
+export function profileRates(v,t){
+ const e=t.economy;validateProfile(v,e);const investment=v.investmentCOP+v.bodyCOP;
+ const i=(1+e.annualRate)**(1/12)-1, residual=investment*e.residual,n=v.lifeMonths;
+ const capital=i===0?(investment-residual)/n:(investment-residual/(1+i)**n)*i/(1-(1+i)**(-n));
+ const salary=e.salaryCOP*v.salaryFactor;
+ const labor=salary*(1+e.laborProvision)+(v.salaryFactor<=2?e.transportAidCOP:0);
+ // V2 ya incluye otros fijos explícitos por perfil; no sumar además la reserva del 2%.
+ const fixedMonth=capital+labor+v.soatAnnual/12+v.otherFixedMonth;
+ const speed=v.terrainGroup==='LIV'?25:v.terrainGroup==='RIG'?35:40;
+ const kmYear=Math.min(v.plannedKmYear,12*v.hoursMonth*e.movingShare*speed);
+ const wear=investment*e.maintenanceFraction*(1+e.contingency)/kmYear;
+ const consumption=v.consumptionUnit==='km/gal'?100/v.consumption:v.consumptionUnit==='L/100km'?v.consumption/3.785411784:v.consumption/e.chargeEfficiency;
+ const price=v.energy==='Gasolina'?e.gasolineCOPPerGallon:v.energy==='ACPM'?t.dieselCOPPerGallon:e.electricCOPPerKWh;
+ if(!positive(price))throw Error('Precio energético inválido');
+ return {capital,labor,fixedMonth,fixedHour:fixedMonth/v.hoursMonth,wear,kmYear,consumption,price};
+}
+export function fixedHour(v,t){return v.profileVersion===3?profileRates(v,t).fixedHour:t.vehicleTimeCOPPerH*v.costFactor;}
+export function operationalTravel(route,v,count,t,tolls,cold){
+ if(cold)throw Error('No existe perfil frigorífico documentado para este vehículo. Selecciona ambiente o configura un perfil compatible.');
+ const rates=profileRates(v,t),km=route.distanceKm,h=route.durationMin/60;
+ const terrain=route.terrain&&Math.abs(route.terrain.totalKm-km)<1e-5?route.terrain:unknownTerrain(km);
+ const energy=energyCost(terrain,v.terrainGroup,rates.consumption,rates.price);
+ if(v.energy==='Electricidad'&&energy.highCOP/rates.price*t.economy.chargeEfficiency>v.batteryKWh*(1-t.economy.batteryReserve))throw Error('Autonomía eléctrica insuficiente en escenario conservador; no se supone recarga en ruta.');
+ if(v.tollClass==='MOTO'&&(km>20||tolls.entries?.some(x=>x.enabled)))throw Error('Motocarro: perfil local de hasta 20 km; no se estima tránsito por estaciones de peaje.');
+ const c={fuel:energy.baseCOP*count,parts:km*rates.wear*count,tires:0,supplies:0,time:h*rates.fixedHour*count,cold:0,tolls:tolls.perTrip*count};
+ return {...c,total:Object.values(c).reduce((a,b)=>a+b,0),energyLow:energy.lowCOP*count,energyHigh:energy.highCOP*count,coverage:energy.coverage,terrain,rates};
+}
