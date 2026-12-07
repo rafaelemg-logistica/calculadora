@@ -19,15 +19,18 @@ async function limitedGet(url){
 export function fallbackCoordinateLabel(lat,lng){
  return Number(lat).toFixed(5)+'°, '+Number(lng).toFixed(5)+'°';
 }
+// OSM incorpora regiones administrativas asociativas en la dirección. No son un destino.
+const regionalPart=s=>/\bRAP\s*(?:\(\s*Especial\s*\)|[-–]?\s*E\b)?\s*(?:Regi[oó]n\s+)?Central\b|regi[oó]n administrativa y de planeaci[oó]n especial(?:\s+regi[oó]n)?\s+central/i.test(s);
+export function cleanPlaceLabel(value){return String(value??'').split(',').map(x=>x.trim()).filter(x=>x&&!regionalPart(x)).join(', ');}
 export function placeLabel(item,lat=null,lng=null){
  const a=item?.address??{};
- const municipality=a.city||a.town||a.municipality||a.village||a.county||a.hamlet;
- const department=a.state||a.region||a.state_district;
+ const municipality=[a.city,a.town,a.municipality,a.village,a.county,a.hamlet].map(cleanPlaceLabel).find(Boolean);
+ const department=[a.state,a.state_district,a.region].map(cleanPlaceLabel).find(Boolean);
  if(municipality&&department)return municipality+', '+department;
  if(municipality)return municipality;
  if(department)return department+(Number.isFinite(lat)?' · '+fallbackCoordinateLabel(lat,lng):'');
  if(typeof item?.display_name==='string'&&item.display_name)
-   return item.display_name.split(',').slice(0,2).map(x=>x.trim()).join(', ');
+   return cleanPlaceLabel(item.display_name).split(',').slice(0,2).map(x=>x.trim()).join(', ')||fallbackCoordinateLabel(lat,lng);
  if(Number.isFinite(lat)&&Number.isFinite(lng))return fallbackCoordinateLabel(lat,lng);
  return '';
 }
@@ -44,7 +47,7 @@ export async function searchLocations(query){
  if(!Array.isArray(data))throw Error('No se obtuvo una lista de lugares.');
  return data.filter(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lon)))
   .map(x=>({name:placeLabel(x,Number(x.lat),Number(x.lon)),lat:Number(x.lat),lng:Number(x.lon),
-   description:x.display_name??''}));
+   description:cleanPlaceLabel(x.display_name)})).filter(x=>x.name&&x.description);
 }
 export async function reverseLocation(lat,lng){
  const url=new URL('https://nominatim.openstreetmap.org/reverse');
