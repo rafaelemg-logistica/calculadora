@@ -383,8 +383,8 @@ function calculateMasterFleet(op,routes,catalog){
   const coldPrep=sum(groups.map(g=>g.parts.get(i).coldPrep*g.count)),coldPrepHours=Math.max(0,...groups.map(g=>g.parts.get(i).coldPrepHours));
   const physicalUnits=sum(fleet.map(g=>g.physicalCapacity*g.count)),weightUnits=sum(fleet.map(g=>g.weightCapacity*g.count));
   if(!op.restrictVolume&&physicalUnits<leg.units)warnings.push('Tramo '+(i+1)+': '+leg.units+' empaques; capacidad estimada por estiba '+physicalUnits+'. Active la restricción por volumen si desea exigir que todos quepan físicamente.');
-  const row={...leg,vehicle:groups[0]?.vehicle??fallback,fleet,count,out,outbound,ot,coldPrep,coldPrepHours,fixed:0,cost:outbound.total+coldPrep,incomplete:groups.some(g=>g.parts.get(i).missing),weightUnits,physicalUnits,volumeRestricted:op.restrictVolume===true};
-  if(dedicated){const back=validRoute(routes[leg.key]?.returning),bt=aggregateTolls(groups,i,'bt'),returning=aggregateTravel(groups,i,'returning');Object.assign(row,{back,bt,returning,cost:row.cost+returning.total});}
+  const row={...leg,vehicle:groups[0]?.vehicle??fallback,fleet,count,out,outbound,ot,coldPrep,coldPrepHours,fixed:0,cost:outbound.total+coldPrep,incomplete:groups.some(g=>g.parts.get(i).missing),weightUnits,physicalUnits,volumeRestricted:op.restrictVolume===true,tollCoverage:(leg.settings.tollMode??'auto')==='manual'||out.source==='osrm'&&catalog.length>0};
+  if(dedicated){const back=validRoute(routes[leg.key]?.returning),bt=aggregateTolls(groups,i,'bt'),returning=aggregateTravel(groups,i,'returning');Object.assign(row,{back,bt,returning,cost:row.cost+returning.total,returnTollCoverage:back.source==='osrm'&&catalog.length>0});}
   results[i]=row;
  }
  const rows=plan.nodes.map((row,i)=>{

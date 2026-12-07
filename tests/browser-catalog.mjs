@@ -10,7 +10,7 @@ try{
  for(let i=0;i<50;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  const version=await (await fetch(base+'release.json')).json();assert.equal(version.catalog_sha256,CATALOG_SOURCE_SHA256);assert.equal(version.test_fixture,false);
  browser=await chromium.launch({headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('https://**',r=>r.abort());await page.route('**/calculadora/src/*.js*',r=>r.abort());
+ await page.route('https://**',r=>r.abort());await page.route('https://router.project-osrm.org/**',r=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({code:'Ok',routes:[{distance:100000,duration:7200,geometry:{coordinates:[[-74.483185,4.879413],[-74.483185,4.883413],[-74.483185,4.887413]]}}]})}));await page.route('**/calculadora/src/*.js*',r=>r.abort());
  await page.goto(base,{waitUntil:'domcontentloaded'});
  const product=page.locator('[data-op="product"]'),pkg=page.locator('[data-op="packagingId"]'),kg=page.locator('[data-op="packageKg"]'),qty=page.locator('[data-op="packageCount"]');
  await product.waitFor();assert.equal(await qty.inputValue(),'');
@@ -39,6 +39,8 @@ try{
  assert.equal(await page.locator('[data-op="fleetMode"]').inputValue(),'auto');
  await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración recomendada'));
  assert.equal(await page.locator('[data-op="vehicleId"]').count(),0);
+ assert.equal(await page.locator('[data-op="restrictVolume"]').isChecked(),false);
+ await page.locator('[data-op="restrictVolume"]').check();assert.equal(await page.locator('[data-op="restrictVolume"]').isChecked(),true);await page.locator('[data-op="restrictVolume"]').uncheck();
  await page.locator('[data-op="fleetMode"]').selectOption('manual');
  const vehicles=page.locator('[data-op="vehicleId"]');
  await vehicles.waitFor();
@@ -46,6 +48,9 @@ try{
  assert.deepEqual(await vehicles.locator('option').evaluateAll(els=>els.map(e=>e.value)),VEHICLES.map(v=>v.id));
  assert.doesNotMatch(await vehicles.innerText(),/Electricidad|Foton|Nissan|Hilux/i);
  const manual=VEHICLES.find(v=>v.id==='C9000_D')??VEHICLES.reduce((a,b)=>b.payloadKg>a.payloadKg?b:a);await vehicles.selectOption(manual.id);
+ assert.equal(await page.locator('[data-op="preservation"] option[value="refrigerado"]').count(),0);
+ const cold=VEHICLES.find(v=>v.coldCapable);if(cold){await vehicles.selectOption(cold.id);await page.locator('[data-op="preservation"]').selectOption('refrigerado');await vehicles.selectOption(manual.id);assert.equal(await page.locator('[data-op="preservation"]').inputValue(),'ambiente');}
+ await page.locator('.segment-editor details summary').click();await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-toll][data-id="guayabal"][data-field="rateCOP"]')).some(x=>Number(x.value)>0));
  await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración personalizada'));
  await page.locator('#next').click();
  await page.locator('#result-summary .metric-total').waitFor();
