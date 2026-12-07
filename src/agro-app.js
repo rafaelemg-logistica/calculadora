@@ -1,3 +1,5 @@
+import {completeV8} from './toll-complement.js';
+import {compileProfileMatrix} from './profile-tolls.js';
 import {newResourceService,hasResource} from './service-model.js';
 import {operationalParameters,migrateOperational,profileRates} from './vehicle-model.js';
 import {enrichRoute} from './terrain-provider.js';
@@ -164,7 +166,7 @@ function renderResult(){
   const data=roundedCostRows(rows,total);
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
  };
- const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:'')+(x.osmTollNode?' · Nodo OSM en ruta':''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
+ const tollTable=l=>'<h3>Eventos de paso por peajes</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Km aprox.','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,fmt(x.position*l.out.distanceKm,1),x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:'')+(x.osmTollNode?' · Nodo OSM en ruta':''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
  const tollTotal=r.legs.reduce((sum,l)=>sum+l.outbound.tolls,0),tollMissing=r.legs.reduce((sum,l)=>sum+l.ot.missing.length,0),tollReview=r.legs.reduce((sum,l)=>sum+(l.ot.review?.length??0),0);
  const generalRows=[
   {cells:['Servicios y manipulación en lugares'],cost:r.nodeCost-r.nodes.reduce((s,n)=>s+n.timeCost+n.coldTime,0)},
@@ -224,6 +226,8 @@ function draw(){
  (choices[key]??[]).forEach((r,i)=>{if(r===row.outbound)return;
  L.polyline(r.coordinates,{color:'#9ba7b8',weight:4,opacity:.8}).on('click',()=>choose(key,i)).addTo(layers);});
  L.polyline(row.outbound.coordinates,{color:step===3&&key!==activeLeg?'#c8b7a9':'#e77932',weight:step===3&&key===activeLeg?8:5,opacity:step===3&&key!==activeLeg ? .45 : 1,dashArray:row.outbound.source==='osrm'?null:'8 6'}).on('click',()=>{if(step===3){activeLeg=key;renderPanel();draw();}}).addTo(layers);
+ const terrainColors={plano:'#438e70',ondulado:'#b9a04c',montana:'#c88045',urbano:'#678ab6',afirmado:'#9d7558',desconocido:'#8d95a3'};
+ if(step===4&&row.outbound.terrain?.segments?.length){for(const seg of row.outbound.terrain.segments)L.polyline(seg.coordinates,{color:terrainColors[seg.costClass]??'#8d95a3',weight:5,opacity:.95}).bindTooltip(esc(seg.costClass)+' · '+fmt(seg.km,2)+' km').addTo(layers);}
  const v=op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:op.legs[key]?.vehicleId??op.vehicleId));
  const s=op.legs[key]??{},points=new Map();
  for(const [dir,f] of [['outbound','tollOut']]){
@@ -381,4 +385,4 @@ $('advanced-apply').onclick=()=>{
  catch(e){$('advanced-error').textContent=e.message;}
 };
 save();renderPanel();void ensureMap();void refresh();
-fetch(new URL('../assets/peajes-colombia-2026-v8.geojson?v=12',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=parseTollCatalog(j);draw();recalc();if(step===3)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; el subtotal se marcará incompleto.'));
+fetch(new URL('../assets/peajes-colombia-2026-v8.geojson?v=12',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=compileProfileMatrix(parseTollCatalog(completeV8(j)));draw();recalc();if(step===3)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; el subtotal se marcará incompleto.'));
