@@ -191,6 +191,8 @@ try{
   assert.ok(info.order);assert.equal(info.nodes,3);assert.equal(info.mapCount,1);
   assert.equal(info.tables.length,6);
   for(const t of info.tables)assert.equal(t.sum,t.total);
+  assert.equal(await page.locator('#result-breakdown .cost-detail tbody tr').filter({hasText:/Ajuste de redondeo/i}).count(),0);
+  assert.doesNotMatch(await page.locator('#result-summary').innerText(),/Presupuesto condicionado; la validación es recomendada/);
  }
  await auditResult();
  const includedPackage=page.locator('#result-breakdown .cost-detail').first().locator('tbody tr').filter({hasText:'Empaques (incluidos en el precio del producto)'});

@@ -1,5 +1,5 @@
 :root{--ink:#1e352c;--green:#176548;--green2:#2d8c61;--cream:#f7f8f5;--sub:#65776c;--line:#dde7df;--gold:#be8b36;--blue:#3a75b3;--warn:#8c632e;--white:#fff;--shadow:0 14px 44px rgba(35,70,49,.07)}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--cream);font:14px/1.5 system-ui,Arial,sans-serif;color:var(--ink)}
 button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}a{color:inherit}[hidden]{display:none!important}
 .topbar{min-height:76px;background:#fff;border-bottom:1px solid var(--line);padding:16px max(3%,22px);display:flex;align-items:center;justify-content:space-between;gap:14px;position:relative;z-index:1500}
 .brand{display:flex;gap:12px;align-items:center}.brand-mark{background:var(--green);color:#fff;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:24px;position:relative}.brand-mark span{font-size:8px;color:#e9b65d;position:absolute;right:6px;top:5px}.brand strong{font-size:19px;letter-spacing:-.6px}.brand em{font-style:normal;color:var(--green2)}.brand small{display:block;font-size:11px;color:var(--sub);font-weight:600}

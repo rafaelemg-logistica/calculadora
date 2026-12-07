@@ -20,12 +20,15 @@ export function legCostRows(l){
  rows.push({name:'Costo fijo del vehículo',direction:'Servicio',cost:l.fixed},{name:'Preparación del frío',direction:'Servicio',cost:l.coldPrep});
  return rows;
 }
+// Distribución por mayores residuos: conserva los conceptos originales y concilia pesos enteros.
+// Los importes de cálculo no se modifican.
 export function roundedCostRows(rows,total){
- const displayed=rows.map(r=>({...r,displayCOP:Math.round(r.cost)}));
- const delta=Math.round(total)-displayed.reduce((s,r)=>s+r.displayCOP,0);
- // Reconcile rounding only, not an operational expense. Never hide a real discrepancy.
  const raw=rows.reduce((s,r)=>s+r.cost,0);
- if(Math.abs(raw-total)>Math.max(1e-6,Math.abs(total)*1e-12))throw Error('El detalle no coincide con el costo calculado.');
- if(delta)displayed.push({cells:['Ajuste de redondeo (solo presentación)',...Array(Math.max(0,(rows[0]?.cells?.length??1)-1)).fill('—')],cost:0,displayCOP:delta});
+ if(!Number.isFinite(total)||rows.some(r=>!Number.isFinite(r.cost))||Math.abs(raw-total)>Math.max(1e-6,Math.abs(total)*1e-12))throw Error('El detalle no coincide con el costo calculado.');
+ const displayed=rows.map(r=>({...r,displayCOP:Math.floor(r.cost)}));
+ const remainder=Math.round(total)-displayed.reduce((s,r)=>s+r.displayCOP,0);
+ const ranked=rows.map((r,i)=>({i,fraction:r.cost-Math.floor(r.cost)})).sort((a,b)=>b.fraction-a.fraction||a.i-b.i);
+ if(remainder<0||remainder>ranked.length)throw Error('El detalle no coincide con el costo calculado.');
+ for(let i=0;i<remainder;i++)displayed[ranked[i].i].displayCOP++;
  return displayed;
 }

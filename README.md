@@ -2,23 +2,31 @@
 
 Aplicación: https://rafaelemg-logistica.github.io/calculadora/
 
-Calculadora multiproducto basada en nodos geográficos y arcos de transporte. Incluye una plantilla técnica de mango fresco, catálogo editable de servicios, rutas alternativas, peajes, conservación y retorno de toda la flota. Para otros productos se registra el nombre y se ajustan los parámetros técnicos.
+Herramienta de planeación para estimar costos agrologísticos en la Región Central de Colombia. El modelo representa operaciones mediante nodos de origen, servicios intermedios y destino, conectados por tramos de transporte.
 
-- Seleccione producto, unidad de empaque, kg netos por unidad y número entero de empaques. El peso total, tara y volumen se calculan automáticamente; después ubique origen/destino.
-- Agregue nodos intermedios, ubíquelos o arrástrelos, reordénelos y elija servicios en el paso independiente de Servicios (nodo activo identificado por número, nombre y color).
-- En el paso Transporte, configure flota continua o relevo, conservación, pérdidas y peajes por tramo.
-- Consulte resultado por nodo y arco; aplique parámetros avanzados sin perder la operación.
+## Uso
+1. Seleccione un producto del catálogo o registre otro. El sistema sugiere el empaque y su peso neto.
+2. Ubique el origen, destino y nodos intermedios.
+3. Configure los servicios logísticos, sus recursos y productividad.
+4. Defina vehículos, conservación, peajes, pérdidas y alcance del recorrido.
+5. Consulte el costo estimado del envío, indicadores, mapa y desagregación por lugar y tramo.
 
-El cálculo de servicios utiliza estimaciones explícitas y ajustables. Las recomendaciones de mango proceden de AGROSAVIA–RAP-E (2025), DOI 10.21930/agrosavia.manual.7408041. SICE-TAC sirve como referencia metodológica, no como resultado oficial.
+## Fuentes y metodología
+- Productos y empaques: [Excel maestro](data/26_01_12_Productos_Empaques.xlsx), con referencias técnicas y comerciales.
+- Transporte y peajes: [maestros de transporte](docs/maestros-transporte.md) y base V8/V8.1.
+- Costos de operación: modelo paramétrico con referencia metodológica SICE-TAC; no equivale a tarifa oficial.
+- Servicios: costos por recursos, tiempo y productividad.
+- Rutas y terreno: OSRM, OpenStreetMap, DANE MGN y datos de elevación, según disponibilidad.
+- Manual de mango AGROSAVIA–RAP-E (2025), DOI 10.21930/agrosavia.manual.7408041.
 
-Documentación: docs/modelo-agrologistico.md. El motor anterior se conserva para regresión en legacy-mango.html. Ejecutar npm test para validar motores y controles. Para uso local: python3 -m http.server 5173.
+## Documentación
+- [Modelo agrologístico](docs/modelo-agrologistico.md).
+- [Catálogo de productos y empaques](docs/catalogo-productos-empaques.md).
+- [Maestros de transporte y peajes](docs/maestros-transporte.md).
+- [Modelo de transporte V3](docs/modelo-transporte-v3.md).
+- [Modelo integral V4](docs/modelo-v4.md).
 
-## Interfaz
+La interfaz utiliza la identidad visual de RAP-E Región Central: logotipo, paleta institucional, controles accesibles, mapa y diseño adaptable. Los importes son estimaciones de planeación; las restricciones y supuestos se documentan en los modelos correspondientes.
 
-Diseño visual inspirado en los principios de claridad, jerarquía y accesibilidad de Apple HIG, con logotipo y colores RAP-E. Cinco pasos, superficies neutras, controles nativos, mapa visible y colores de nodos/tramos conservados. Adaptación desde 320 px y soporte para movimiento reducido. La capa visual no modifica el motor, rutas, almacenamiento ni lógica de la operación.
-
-Peajes: catálogo nacional Colombia 2026 V5, con 207 registros (196 geolocalizados), clasificación operativa y tarifas efectivas. Revisión manual desactivada hasta confirmación; categorías y valores por estación editables. Véase docs/modelo-agrologistico.md.
-
-Catálogo operativo vigente: Colombia 2026 V8 (1819 tarifas, 196 estaciones; geometría heredada V5). Selección explícita de categoría apta. Estaciones de alerta o no habilitadas no se cobran automáticamente.
-
-**Alcance vigente (v10):** envío desde origen hasta destino, sin logística inversa ni costos de regreso. Las versiones históricas se conservan en el repositorio.
+## Desarrollo y publicación
+Ejecute `npm run dev` para generar los datos y servir la aplicación localmente, y `npm test` para validar los maestros y las regresiones. GitHub Actions genera y verifica el paquete de publicación. El módulo histórico de mango se conserva para regresiones metodológicas y compatibilidad; la aplicación vigente es `index.html`.

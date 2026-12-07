@@ -1,5 +1,5 @@
-/* GeoFlujo Mango · Apple HIG-inspired interaction with RAP-E 2024 identity.
- * Main palette: institutional navy #1C2343 + white. Secondary palette used sparingly. */
+/* Estilos de la Calculadora Agrologística · identidad visual RAP-E Región Central.
+ * Paleta institucional: azul #1C2343 y blanco, con acentos secundarios. */
 :root{
  --ink:#1C2343;--green:#1C2343;--green2:#0D8944;
  --sub:#68758A;--line:#E1E6EF;--cream:#F5F7FB;
@@ -7,7 +7,7 @@
  --shadow:0 8px 32px rgba(28,35,67,.065);
 }
 html{scroll-behavior:smooth}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif;
+body{font-family:system-ui,Arial,sans-serif;
  color:#1C2343;background:linear-gradient(180deg,#FBFCFF 0,#F5F7FB 340px,#F5F7FB 100%)}
 button,input,select{font-family:inherit}
 button,.as-link,.advanced-link{transition:background-color .18s ease,box-shadow .18s ease,

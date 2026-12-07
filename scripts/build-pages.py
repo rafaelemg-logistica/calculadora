@@ -32,7 +32,7 @@ html = index.read_text(encoding="utf-8")
 html, n = re.subn(r"\./src/agro-app\.js\?v=\d+", f"./releases/{sha}/src/agro-app.js", html)
 if n != 1:
     raise ValueError(f"Expected exactly one application entry, found {n}")
-html = html.replace("./src/agro.css?v=11", f"./releases/{sha}/src/agro.css")
+html = re.sub(r"\./src/agro\.css\?v=\d+", f"./releases/{sha}/src/agro.css", html)
 index.write_text(html, encoding="utf-8")
 (site / "release.json").write_text(json.dumps({"commit":sha,"catalog_sha256":None if args.test_fixture else hashlib.sha256(MASTER.read_bytes()).hexdigest(),"transport_mode":transport["mode"],"vehicle_sha256":transport["source_sha256"],"toll_sha256":transport["toll_sha256"],"test_fixture":args.test_fixture})+"\n",encoding="utf-8")
 print("Pages build:", site, sha)

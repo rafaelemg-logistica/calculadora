@@ -151,7 +151,11 @@ test('Pesos redondeados en pantalla concilian y no encubren diferencias reales',
  const rows=[{cells:['A','—'],cost:1.4},{cells:['B','—'],cost:1.4}];
  const display=roundedCostRows(rows,2.8);
  assert.equal(display.reduce((a,x)=>a+x.displayCOP,0),3);
- assert.match(display.at(-1).cells[0],/redondeo/);
+ assert.deepEqual(display.map(x=>x.cells[0]),['A','B']);
+ assert.deepEqual(display.map(x=>x.displayCOP),[2,1]);
+ assert.deepEqual(display.map(x=>x.cost),[1.4,1.4]);
+ const info=roundedCostRows([{cells:['Servicio'],cost:1.6},{cells:['Empaque incluido'],cost:0,labelCOP:'$ 300 (referencia; no se suma)'},{cells:['Transporte'],cost:1.6}],3.2);
+ assert.equal(info.length,3);assert.equal(info[1].displayCOP,0);assert.equal(info.reduce((s,r)=>s+r.displayCOP,0),3);
  assert.throws(()=>roundedCostRows(rows,4),/no coincide/);
 });
 
