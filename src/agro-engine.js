@@ -1,5 +1,5 @@
 import {serviceCost,SERVICE_DEFAULTS} from './service-model.js';
-import {fixedHour,operationalTravel} from './vehicle-model.js';
+import {fixedHour,operationalTravel,configuredVehicle,operationalCapacity} from './vehicle-model.js';
 import {defaults as legacyDefaults,validateParameters} from './config.js';
 import {vehicleCapacity} from './mango-engine.js';
 import {hasPoint} from './routing.js';
@@ -122,11 +122,12 @@ export function planOperation(op){
   const preservation=settings.preservation??op.preservation;
   if(!['ambiente','refrigerado'].includes(preservation))throw Error('Conservación no válida');
   if(preservation==='refrigerado'&&!vehicle.coldCapable)throw Error('El vehículo no admite refrigeración');
-  const cap=vehicle.profileVersion===3&&!(vehicle.lengthM>0&&vehicle.widthM>0&&vehicle.heightM>0&&vehicle.volumeM3>0)?{unitsPerVehicle:Math.floor(vehicle.payloadKg/(box.capacityKg+box.tareKg))}:vehicleCapacity(box,vehicle);
+  const use=vehicle.profileVersion===3?configuredVehicle(vehicle,preservation):vehicle;
+  const cap=vehicle.profileVersion===3?operationalCapacity(box,use):vehicleCapacity(box,use);
   if(cap.unitsPerVehicle<1)throw Error('El vehículo no admite una unidad completa de este empaque.');
   const units=kg===dispatch.netKg?dispatch.units:Math.max(0,Math.ceil(kg/box.capacityKg-1e-10));
   const transitLoss=kg*pct(settings.transitLossPct??0,'Merma en tránsito');
-  legs.push({key,from:n.id,to:op.nodes[i+1].id,kg,transitLoss,units,vehicle,preservation,capacity:cap.unitsPerVehicle,required:Math.ceil(units/cap.unitsPerVehicle),settings});
+  legs.push({key,from:n.id,to:op.nodes[i+1].id,kg,transitLoss,units,vehicle:use,preservation,capacity:cap.unitsPerVehicle,required:Math.ceil(units/cap.unitsPerVehicle),settings});
   kg-=transitLoss;
  }
  const fleet=op.mode==='continuo'?Math.max(...legs.map(l=>l.required)):null;
@@ -178,7 +179,8 @@ export function calculateAgro(op,routes,catalog=[]){
   }
   const fixed=leg.vehicle.profileVersion===3?0:(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
   if(leg.vehicle.profileVersion===3){
-   if(!(leg.vehicle.lengthM>0&&leg.vehicle.widthM>0&&leg.vehicle.heightM>0&&leg.vehicle.volumeM3>0))warnings.push('Tramo '+(i+1)+': número mínimo de vehículos por peso; dimensiones interiores no acreditadas.');
+   if(leg.vehicle.volumeUnverified)warnings.push('Tramo '+(i+1)+': '+leg.vehicle.bodySource+'; dimensionamiento de planeación, no homologado.');
+   if(leg.vehicle.coldScenario)warnings.push('Tramo '+(i+1)+': refrigeración ilustrativa V0.7, no acredita control térmico ni instalación.');
    warnings.push('Tramo '+(i+1)+': cobertura de terreno '+Math.round(outbound.coverage*100)+'%; consumo estimado de referencia para segmentos desconocidos.');
    if(leg.vehicle.pbvKg>=3500)warnings.push('Ruta OSRM de conducción general: no acredita restricciones de peso, altura o ejes.');
   }
