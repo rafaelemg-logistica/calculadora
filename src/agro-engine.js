@@ -375,7 +375,7 @@ function calculateMasterFleet(op,routes,catalog){
  };
  function aggregateTolls(groups,i,side){
   const count=sum(groups.map(g=>g.count)),entries=groups.flatMap(g=>g.parts.get(i)[side].entries.map(x=>({...x,vehicleName:g.vehicle.name,vehicleCount:g.count})));
-  return {entries,perTrip:count?sum(groups.map(g=>g.parts.get(i)[side].perTrip*g.count))/count:0,missing:[...new Set(groups.flatMap(g=>g.parts.get(i)[side].missing))],review:[],included:entries.filter(x=>x.enabled)};
+  return {entries,perTrip:count?sum(groups.map(g=>g.parts.get(i)[side].perTrip*g.count))/count:0,missing:[...new Set(groups.flatMap(g=>g.parts.get(i)[side].missing))],review:[...new Set(entries.filter(x=>x.enabled&&x.needsConfirmation).map(x=>x.name))],included:entries.filter(x=>x.enabled)};
  }
  for(const {indices,groups,fallback} of selected)for(const i of indices){
   const leg=plan.legs[i],out=validRoute(routes[leg.key]?.outbound),count=sum(groups.map(g=>g.count)),outbound=aggregateTravel(groups,i,'outbound'),ot=aggregateTolls(groups,i,'ot');

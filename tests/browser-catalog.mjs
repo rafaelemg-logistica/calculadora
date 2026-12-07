@@ -52,6 +52,7 @@ try{
  const cold=VEHICLES.find(v=>v.coldCapable);if(cold){await vehicles.selectOption(cold.id);await page.locator('[data-op="preservation"]').selectOption('refrigerado');await vehicles.selectOption(manual.id);assert.equal(await page.locator('[data-op="preservation"]').inputValue(),'ambiente');}
  await page.locator('.segment-editor details summary').click();await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-toll][data-id="guayabal"][data-field="rateCOP"]')).some(x=>Number(x.value)>0));
  await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración personalizada'));
+ assert.ok(await page.getByText(/Se dispone de esta tarifa de peaje; sin embargo, se recomienda validar el valor según el tipo de vehículo/).first().isVisible());
  await page.locator('#next').click();
  await page.locator('#result-summary .metric-total').waitFor();
  assert.ok((await page.locator('#result-breakdown').innerText()).includes(manual.name));

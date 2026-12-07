@@ -1,5 +1,5 @@
 import {TRANSPORT_MASTER} from './transport-data.js';
-import {profileTariff} from './profile-tolls.js';
+import {profileTariff,TOLL_REFERENCE_WARNING} from './profile-tolls.js';
 /**
  * Peajes de referencia sobre una geometría vial OSRM.
  *
@@ -155,7 +155,10 @@ export function tollSelection(matches,overrides={},vehicleKey=''){
       const manual=Number.isFinite(custom.rateCOP)&&custom.rateCOP>=0;
       const category=explicit?custom.category:p.category;
       const rateCOP=p.excluded?null:manual?custom.rateCOP:explicit?referenceRate(match,category):p.rateCOP;
-      return {...match,category,categoryResolved:!!category,enabled,rateCOP,documentedNoCharge:rateCOP===0&&!manual,needsConfirmation:false,observation:p.reason+(match.direction?' · Sentido publicado: '+match.direction:' · Sentido no acreditado')+(match.restriction?' · '+match.restriction:''),rateOrigin:manual?'Valor ajustado por usuario':p.reason,tariffSource:match.tariffs?.[category]?.source??'',tariffDate:match.tariffs?.[category]?.date??'',lowCOP:p.lowCOP};
+      const referenceOnly=!manual&&!explicit&&Boolean(p.referenceOnly),reserve=referenceOnly&&Boolean(p.reserve);
+      const needsConfirmation=enabled&&!manual&&rateCOP!==null;
+      const observation=(needsConfirmation?TOLL_REFERENCE_WARNING+' ':'')+(reserve?'Reserva de presupuesto sin equivalencia acreditada. ':referenceOnly?'Categoría o cobro por confirmar. ':'')+(rateCOP===null&&enabled?'Sin tarifa disponible. ':'')+(match.direction?'Sentido publicado: '+match.direction:'Sentido no acreditado')+(match.restriction?' · '+match.restriction:'');
+      return {...match,category,categoryResolved:!!category,referenceOnly,reserve,enabled,rateCOP,documentedNoCharge:rateCOP===0&&!manual,needsConfirmation,observation:p.excluded?p.reason:observation,rateOrigin:manual?'Valor ajustado por usuario':explicit?'Categoría elegida por usuario':p.reason,tariffSource:match.tariffs?.[category]?.source??p.referenceSource??'',tariffDate:match.tariffs?.[category]?.date??'',lowCOP:p.lowCOP};
      }
      const allowed=v8CategoryOptions(match);
       const explicit=typeof custom.category==='string'&&allowed.includes(custom.category);
