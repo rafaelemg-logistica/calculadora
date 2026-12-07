@@ -114,6 +114,7 @@ def load_bootstrap():
     require(len(g['features'])==len(t['stations']),'Inventario bootstrap incompleto')
     for f in g['features']:
         p=f['properties'];sid=p['id'];p.update(t['stations'][sid]);p['chargeGroup']=p.pop('group');p['schemeEvidence']=p.pop('evidence')
+        if sid=='la-libertad':p['rules']=[{'accion_predeterminada':'SIN_VALOR_ESTIMABLE'}]
         if sid in t['coordinateCorrections']:f['geometry']={'type':'Point','coordinates':t['coordinateCorrections'][sid]}
     rows=sorted([[p['id'],round(f['geometry']['coordinates'][0]*1e6) if f['geometry'] else None,round(f['geometry']['coordinates'][1]*1e6) if f['geometry'] else None,p['layer'],p['routeEnabled'],p['scheme'],p['policy'],p['directionType'],p['bearing'],p['chargeGroup']] for f in g['features'] for p in [f['properties']]])
     require(fnv(rows)==t['station_check_fnv'],'Snapshot no coincide con inventario V8.1 adjunto')

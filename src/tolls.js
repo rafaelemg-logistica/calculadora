@@ -1,3 +1,4 @@
+import {TRANSPORT_MASTER} from './transport-data.js';
 import {profileTariff} from './profile-tolls.js';
 /**
  * Peajes de referencia sobre una geometría vial OSRM.
@@ -5,7 +6,7 @@ import {profileTariff} from './profile-tolls.js';
  * La proximidad espacial NO acredita paso efectivo por la estación, sentido de cobro
  * ni vigencia de tarifas. Los candidatos se revisan y se pueden excluir en pantalla.
  */
-export const TOLL_CATALOG_VERSION='2026-v8';
+export const TOLL_CATALOG_VERSION=TRANSPORT_MASTER?'2026-v8.1:'+TRANSPORT_MASTER.toll_sha256:'2026-v8';
 export const TOLL_CONFIRMATION='Se debe confirmar valor, sentido u otro';
 export const tollVehicleKey=v=>v?String(v.id)+':'+String(v.tollCategory)+(v.profileVersion===3?':'+v.tollClass:''):'';
 const radians=degrees=>degrees*Math.PI/180;
@@ -29,7 +30,7 @@ export function parseTollCatalog(value){
     return [{
       id:String(p.id??index),name:String(p.name??'Peaje sin nombre'),lat,lng,
       sector:String(p.sector??''),direction:String(p.direction??''),
-      operator:String(p.operator??''),rates,v5,v8,layer:p.layer??'',retired:p.retired===true,routeEnabled:p.routeEnabled===true,tariffs:p.tariffs??{},
+      operator:String(p.operator??''),rates,v5,v8,layer:p.layer??'',retired:p.retired===true,routeEnabled:p.routeEnabled===true,tariffs:p.tariffs??{},profileTariffs:p.profileTariffs,schemeEvidence:p.schemeEvidence,policy:p.policy,rules:p.rules??[],
       effectiveRates:v5?validRates(p.effectiveRates):{},
       vehicleDescriptions:v5?p.vehicleDescriptions??{}:{},
       routeUse:v5?String(p.routeUse??'REVISIÓN MANUAL'):'',
