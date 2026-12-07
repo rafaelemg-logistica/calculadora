@@ -9,7 +9,7 @@ import {newOperation,PRODUCTS,SERVICES,serviceById,newService,KEY,node,legKey,ef
 import {defaults,validateParameters} from './config.js';
 import {nodeCostRows,roundedCostRows,legCostRows} from './result-detail.js?v=12';
 import {hasPoint,fetchRoadAlternatives,lineFallback} from './routing.js';
-import {searchLocations,reverseLocation,fallbackCoordinateLabel} from './geocode.js';
+import {searchLocations,reverseLocation,fallbackCoordinateLabel,cleanPlaceDescription} from './geocode.js';
 import {parseTollCatalog,matchTollsToRoute,tollSelection,tollVehicleKey,TOLL_CATALOG_VERSION,v8CategoryOptions} from './tolls.js?v=13';
 const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d=1)=>Number(x).toLocaleString('es-CO',{maximumFractionDigits:d}),cop=x=>x==null?'No disponible':'$ '+fmt(x,0);
@@ -28,6 +28,7 @@ try{
    validateParameters(migrated.parameters);
    if(!migrated.parameters.packaging.some(p=>p.id===migrated.packagingId)||!PRODUCTS.some(p=>p.id===migrated.product)||!migrated.nodes.every(n=>n&&typeof n.id==='string'&&Array.isArray(n.services)&&n.services.every(s=>s&&serviceById(s.id))))throw Error('Operación guardada incompatible');
    op=migrated;
+   for(const n of op.nodes)n.name=cleanPlaceDescription(n.name);
    const p=catalogProduct(op.product);if(p&&!p.states.includes(op.ripeness))op.ripeness=p.defaultState;
    delete op.returnPackaging;delete op.returnShare;
    for(const leg of Object.values(op.legs)){delete leg.returnRouteIndex;delete leg.manualBack;if(op.cycleMode!=='dedicado')delete leg.tollBack;}
@@ -57,6 +58,24 @@ function number(label,id,value,min=0,max='',step='any'){return '<label>'+esc(lab
 function select(label,id,value,options){return '<label>'+esc(label)+'<select data-op="'+esc(id)+'">'+options.map(([v,n])=>option(v,n,value)).join('')+'</select></label>';}
 function check(label,id,value){return '<label class="check"><input type="checkbox" data-op="'+esc(id)+'" '+(value?'checked':'')+'>'+esc(label)+'</label>';}
 const preserveOptions=[['ambiente','Ambiente ventilado'],['refrigerado','Refrigerado']];
+function vehicleFor(key){return op.parameters.vehicles.find(v=>v.id===(op.mode==='continuo'?op.vehicleId:op.legs[key]?.vehicleId??op.vehicleId));}
+function coldAvailable(key=null){
+ if(!MASTER_ACTIVE)return true;
+ if(op.fleetMode!=='manual')return op.parameters.vehicles.some(v=>v.coldCapable);
+ return key?Boolean(vehicleFor(key)?.coldCapable):routePairs().every(({key})=>vehicleFor(key)?.coldCapable);
+}
+function preservationOptions(key=null){return preserveOptions.filter(([id])=>id!=='refrigerado'||coldAvailable(key));}
+function normalizeCold(){
+ if(!MASTER_ACTIVE||op.fleetMode!=='manual')return false;
+ let changed=false;
+ // A global cold choice cannot be imposed on incompatible vehicles.
+ if(op.preservation==='refrigerado'&&!coldAvailable()){
+  if(op.mode==='relevo')for(const {key} of routePairs()){const s=legSettings(key);if(s.preservation==null&&coldAvailable(key))s.preservation='refrigerado';}
+  op.preservation='ambiente';changed=true;
+ }
+ for(const {key} of routePairs()){const s=op.legs[key];if(s?.preservation==='refrigerado'&&!coldAvailable(key)){s.preservation='ambiente';changed=true;}}
+ return changed;
+}
 function dispatchSummary(){
  const box=effectivePackaging(op);
  try{
@@ -79,7 +98,7 @@ function productPanel(){
  select('Producto','product',op.product,PRODUCTS.map(x=>[x.id,x.name]))+
  (op.product==='generic'?'<label>Nombre del producto<input data-op="customProduct" value="'+esc(op.customProduct)+'" placeholder="Ej. papa, mora, plátano"></label>':'')+
  (prod?.states.length>1?select('Estado del producto','ripeness',prod.states.includes(op.ripeness)?op.ripeness:prod.defaultState,prod.states.map(s=>[s,stateLabels[s]??s])):'')+
- (suggested?'<div class="note"><strong>Empaque sugerido: '+esc(byId.get(suggested.empaque_id)?.name??'')+'</strong><small>'+esc(suggested.kg_sugerido)+' kg netos por unidad · '+esc(suggested.notas)+'</small><button type="button" data-suggest-package>Restablecer sugerencia</button></div>':'<div class="note">Producto aún sin recomendación técnica en el maestro; el empaque inicial es un escenario editable.</div>')+
+ (suggested?'<div class="note"><strong>Empaque sugerido: '+esc(byId.get(suggested.empaque_id)?.name??'')+'</strong><small>'+esc(suggested.kg_sugerido)+' kg por unidad'+'</small><button type="button" data-suggest-package>Restablecer sugerencia</button></div>':'<div class="note">Producto aún sin recomendación técnica en el maestro; el empaque inicial es un escenario editable.</div>')+
  select('1. Tipo de empaque','packagingId',op.packagingId,options)+
  (prod&&!rel?'<div class="note" role="status">Este empaque no se recomienda para este producto; sin embargo, se realizará el cálculo como un escenario.</div>':'')+
  '<div class="fields">'+
@@ -87,7 +106,7 @@ function productPanel(){
  number('3. ¿Cuántos empaques vas a enviar?','packageCount',op.packageCount,1,10000000,1)+'</div>'+
  '<div class="note" id="dispatch-summary" aria-live="polite">'+dispatchSummary()+'</div>'+
  check('El precio del producto ya incluye el empaque','packagingIncluded',op.packagingIncluded)+
- (rel?'<div class="note">'+esc(rel.notas??'')+' '+safeLink(rel.fuente_url,'Recomendación técnica')+'</div>':'')+
+ (rel?'<small>'+safeLink(rel.fuente_url,'Recomendación técnica')+'</small>':'')+
  '<small>Indica la cantidad antes de preparar el producto en origen. Si agregas o retiras producto en el camino, se estima de nuevo el número de empaques.</small>';
 }
 function nodesPanel(){
@@ -120,8 +139,8 @@ function servicesPanel(){
  '<section class="node-editor '+color(n)+'" aria-label="Servicios del lugar seleccionado"><div class="editor-heading"><span class="pin '+color(n)+'">'+(op.nodes.indexOf(n)+1)+'</span><div><small>ESTÁS EDITANDO · '+roleName(n)+'</small><h3>'+esc(label(n))+'</h3></div></div>'+
  '<p class="editor-help">'+(n.role==='origen'?'Prepara el producto antes de enviarlo.':n.role==='destino'?'Recibe y conserva el producto.':'Agrega los servicios que necesitas en esta parada.')+'</p>'+
  '<label>Agregar servicio<select id="service-picker"><option value="">Elige un servicio</option>'+
- remaining.sort((a,b)=>Number(b.suggest.includes(n.role))-Number(a.suggest.includes(n.role))).map(s=>option(s.id,(s.suggest.includes(n.role)?'★ ':'')+s.name,'')).join('')+'</select></label>'+
- '<small>★ Servicios recomendados. Solo se cobran los que agregues.</small>'+
+ remaining.sort((a,b)=>Number(b.suggest.includes(n.role))-Number(a.suggest.includes(n.role))).map(s=>option(s.id,s.name,'')).join('')+'</select></label>'+
+ '<small>Solo se cobran los servicios que agregues.</small>'+
  (n.services.length?n.services.map((s,j)=>serviceEditor(n,s,j)).join(''):'<p class="empty-services">No has agregado servicios en este lugar.</p>')+
  '</section><p class="plain-hint">El cargue y descargue se calculan cuando se necesitan. Los tiempos y tarifas de servicios son aproximaciones editables.</p>';
 }
@@ -130,8 +149,8 @@ function fleetSummary(){
  const legs=op.mode==='continuo'?result.legs.slice(0,1):result.legs;
  return '<p><strong>'+(op.fleetMode==='manual'?'Configuración personalizada':'Configuración recomendada')+'</strong> · '+fmt(result.totalVehicles,0)+' vehículos</p>'+
  legs.map(l=>'<div class="note">'+(op.mode==='relevo'?'<strong>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+'</strong><br>':'')+
- (l.fleet??[]).map(g=>esc(g.count+' × '+g.name)+' · '+fmt(g.count*g.capacity,0)+' empaques de capacidad').join('<br>')+'</div>').join('')+
- '<small>'+(result.incomplete?'Presupuesto condicionado/incompleto; no se presume que falten cero pesos.':'Menor costo entre las configuraciones evaluadas.')+'</small>';
+ (l.fleet??[]).map(g=>esc(g.count+' × '+g.name)+' · '+fmt(g.count*g.vehicle.payloadKg,0)+' kg útiles').join('<br>')+'<br><small>'+fmt(l.units,0)+' empaques del tramo · capacidad por peso: '+fmt(l.weightUnits??0,0)+' · capacidad por estiba: '+fmt(l.physicalUnits??0,0)+'</small>'+'</div>').join('')+
+ '<small>'+(op.restrictVolume?'Restricción: peso, volumen y estiba.':'Restricción: solo peso bruto. La estiba es informativa.')+'</small>'+(!op.restrictVolume&&result.legs.some(l=>l.physicalUnits<l.units)?'<p class="warn">El número de empaques puede exceder el espacio disponible. Marca la restricción por volumen para ajustar la flota.</p>':'')+(result.incomplete?'<small>Presupuesto condicionado o incompleto; hay costos no estimables.</small>':'');
 }
 const tbl=(heads,rows)=>'<div class="table-scroll"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 function autoTollSummary(key){
@@ -149,19 +168,19 @@ function transportPanel(){
  return '<h2>¿Cómo vas a transportar el producto?</h2>'+
  '<section class="transport-general"><h3>Transporte de toda la ruta</h3>'+
  select('¿Usarás los mismos vehículos?','mode',op.mode,[['continuo','Sí, los mismos en toda la ruta'],['relevo','No, vehículos independientes por tramo']])+(op.mode==='relevo'?select('Empaques entre tramos','reusePackaging',String(op.reusePackaging??false),[['true','Conservar empaques'],['false','Empaques independientes']]):'')+
- (MASTER_ACTIVE?select('Selección de vehículos','fleetMode',op.fleetMode??'auto',[['auto','Recomendar automáticamente'],['manual','Personalizar vehículo']])+'<div id="fleet-suggestion">'+fleetSummary()+'</div>':'')+
+ (MASTER_ACTIVE?select('Selección de vehículos','fleetMode',op.fleetMode??'auto',[['auto','Recomendar automáticamente'],['manual','Personalizar vehículo']]) +check('Restringir también por volumen y estiba','restrictVolume',op.restrictVolume===true)+'<div id="fleet-suggestion">'+fleetSummary()+'</div>':'')+
  (!MASTER_ACTIVE||op.fleetMode==='manual'?select(op.mode==='continuo'?'Tipo de vehículo':'Vehículo de referencia','vehicleId',op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name+(!MASTER_ACTIVE?' · '+fmt(v.payloadKg,0)+' kg':'')]))+
  '<small>'+esc(v?.name??'')+' · '+fmt(v?.payloadKg??0,0)+' kg operativos estimados · carrocería de referencia.</small>':'')+
  select('Alcance del vehículo','cycleMode',op.cycleMode??'ida',[['ida','Solo entrega (ida)'],['dedicado','Vehículo dedicado (ida y vuelta vacío)']])+
  select('Modalidad económica','contractMode',op.contractMode??'propio',[['propio','Costo operativo propio'],['contratado','Contratación estimada con recargo']])+(op.contractMode==='contratado'?number('Recargo comercial (%)','commercialPct',op.commercialPct??0,0,100)+'<small>Sobre costos del vehículo, sin peajes ni servicios de terceros. No equivale a una cotización.</small>':'')+
- select('¿Cómo se conserva el producto durante el viaje?','preservation',op.preservation,preserveOptions)+
+ select('¿Cómo se conserva el producto durante el viaje?','preservation',op.preservation,preservationOptions())+
  number('Producto rechazado al llegar (%)','rejectPct',op.rejectPct,0,100)+
  '<small>Frío: escenario ilustrativo solo para camiones livianos compatibles; no certifica temperatura. No incluyas aquí las pérdidas que ya registraste durante el viaje.</small></section>'+
  '<h3 class="segment-title">Transporte por tramo</h3><p>Elige el recorrido que quieres ajustar.</p>'+
  '<div class="segment-picker" role="group" aria-label="Elegir tramo">'+pairs.map(({a,b,key},i)=>'<button type="button" class="segment-choice" data-edit-leg="'+esc(key)+'" aria-pressed="'+(key===activeLeg)+'"><span class="segment-number">'+(i+1)+'</span><span class="choice-copy"><strong>'+esc(label(a))+' → '+esc(label(b))+'</strong><small>'+(routes[key]?.outbound?fmt(routes[key].outbound.distanceKm,1)+' km':'Sin distancia')+'</small></span>'+(key===activeLeg?'<span class="selected-check" aria-label="Seleccionado">✓</span>':'')+'</button>').join('')+'</div>'+
  (pair?'<section class="segment-editor"><div class="editor-heading"><span class="segment-number">'+(pairs.indexOf(pair)+1)+'</span><div><small>ESTÁS EDITANDO · TRAMO</small><h3>'+esc(label(pair.a))+' → '+esc(label(pair.b))+'</h3></div></div>'+
  (op.mode==='relevo'&&(!MASTER_ACTIVE||op.fleetMode==='manual')?select('Vehículo de este tramo','leg:'+pair.key+':vehicleId',s.vehicleId??op.vehicleId,op.parameters.vehicles.map(v=>[v.id,v.name])):'')+
- select('Conservación en este tramo','leg:'+pair.key+':preservation',s.preservation??'',[['','Igual a toda la ruta'],...preserveOptions])+
+ select('Conservación en este tramo','leg:'+pair.key+':preservation',s.preservation??'',[['','Igual a toda la ruta'],...preservationOptions(pair.key)])+
  number('Pérdida de producto durante el viaje (%)','leg:'+pair.key+':transitLossPct',s.transitLossPct??0,0,100)+
  select('Peajes','leg:'+pair.key+':tollMode',s.tollMode??'auto',[['auto','Automáticos según la ruta'],['manual','Ingresar el valor total']])+
  ((s.tollMode??'auto')==='manual'?'<div class="fields">'+number('Peajes ($ por vehículo)','leg:'+pair.key+':manualOut',s.manualOut??0)+'</div>':'<details><summary>Detalle de peajes automáticos'+(MASTER_ACTIVE&&op.fleetMode!=='manual'?'':' (ajuste opcional)')+'</summary>'+(MASTER_ACTIVE&&op.fleetMode!=='manual'?'<div id="fleet-tolls">'+autoTollSummary(pair.key)+'</div>':tollEditor(pair.key))+'</details>')+'</section>':'');
@@ -248,7 +267,7 @@ function go(n){
  if(n>0){try{dispatchFromPackages(op);if(op.product==='generic'&&!op.customProduct.trim())throw Error('Indique el producto.');}catch(e){step=0;renderPanel();error(e.message);return;}}
  if(n>1&&!validPoints()){step=1;renderPanel();error('Ubica todos los lugares.');return;}
  if(n===4){try{validateOperation(op);calculateAgro(op,routes,catalog);}catch(e){error(e.message);return;}}
- step=n;error();renderPanel();draw();recalc();
+ step=n;error();renderPanel();recalc();draw();
  requestAnimationFrame(()=>{
   if(map){map.invalidateSize({pan:false,animate:false});fitMap();}
   if(step===4&&n===4){$('result-summary').focus({preventScroll:true});$('result-summary').scrollIntoView({block:'start',behavior:'instant'});}
@@ -308,7 +327,7 @@ async function ensureMap(){
  return mapLoading;
 }
 function choose(key,i){
- if(!choices[key]?.[i])return;legSettings(key).routeIndex=i;routes[key].outbound=choices[key][i];save();fitNeeded=true;draw();renderOptions();recalc();
+ if(!choices[key]?.[i])return;legSettings(key).routeIndex=i;routes[key].outbound=choices[key][i];save();fitNeeded=true;renderOptions();recalc();draw();
  if(step===3)renderPanel();
  void characterize(key,choices[key][i],sequence);
 }
@@ -327,7 +346,7 @@ async function refresh(){
  for(const {a,b,key} of pairs){if(!hasPoint(a)||!hasPoint(b))continue;
  const t=op.parameters.transport;routes[key]={outbound:lineFallback(a,b,t),...(op.cycleMode==='dedicado'?{returning:lineFallback(b,a,t)}:{})};
  }
- draw();renderOptions();recalc();
+ renderOptions();recalc();draw();
  if(!validPoints()){status('Ubica todos los lugares para calcular la ruta.');return;}
  status('Buscando los recorridos por carretera…');
  const t=structuredClone(op.parameters.transport);
@@ -339,7 +358,7 @@ async function refresh(){
  const s=legSettings(key);const idx=Number.isInteger(s.routeIndex)&&options[s.routeIndex]?s.routeIndex:0;
  if(options[0].source==='osrm')s.routeIndex=idx;
  routes[key]={outbound:options[idx],...(returning?{returning}:{})};}
- save();fitNeeded=true;draw();renderOptions();recalc();
+ save();fitNeeded=true;renderOptions();recalc();draw();
  status(Object.values(routes).every(x=>x.outbound.source==='osrm'&&(!x.returning||x.returning.source==='osrm'))?'Ruta actualizada.':'Al menos un tramo tiene distancia aproximada; cobertura de peajes incompleta.');
  if(step===3)renderPanel();
  for(const {key} of pairs){void characterize(key,routes[key]?.outbound,token);void characterize(key,routes[key]?.returning,token);}
@@ -378,8 +397,9 @@ function applyField(el){
   else if(key==='ripeness')suggestPackaging(op);
   else if(key==='packagingId')suggestPackaging(op,{chooseId:value});
  }
- save();if(key==='cycleMode'){renderPanel();void refresh();return;}recalc();draw();updateDispatchSummary();
- if(['fleetMode','contractMode','product','mode','packagingId','ripeness','vehicleId'].includes(key)||key.endsWith(':tollMode')||key.endsWith(':vehicleId'))renderPanel();
+ const coldChanged=normalizeCold();save();if(key==='cycleMode'){renderPanel();void refresh();return;}recalc();draw();updateDispatchSummary();
+ if(['fleetMode','restrictVolume','preservation','contractMode','product','mode','packagingId','ripeness','vehicleId'].includes(key)||key.endsWith(':tollMode')||key.endsWith(':vehicleId')||key.endsWith(':preservation'))renderPanel();
+ if(coldChanged)status('Se cambió a ambiente en los tramos con vehículos no compatibles con refrigeración.');
 }
 function advancedFields(){
  const p=advancedDraft;const fields=(path,specs)=>'<div class="fields">'+specs.map(([k,n])=>'<label>'+esc(n)+'<input type="number" min="0" step="any" data-param="'+path+'.'+k+'" value="'+esc(path.split('.').reduce((x,y)=>x[y],p)[k])+'"></label>').join('')+'</div>';
@@ -440,5 +460,5 @@ $('advanced-apply').onclick=()=>{
  renderPanel();recalc();draw();status('Cambios aplicados. Se conservaron tu envío y la ruta.');}
  catch(e){$('advanced-error').textContent=e.message;}
 };
-save();renderPanel();if(restoreNotice)error(restoreNotice);void ensureMap();void refresh();
+normalizeCold();save();renderPanel();if(restoreNotice)error(restoreNotice);void ensureMap();void refresh();
 fetch(new URL(MASTER_ACTIVE?'../assets/peajes-maestro.geojson':'../assets/peajes-colombia-2026-v8.geojson?v=12',import.meta.url)).then(r=>{if(!r.ok)throw Error('Catálogo');return r.json();}).then(j=>{catalog=MASTER_ACTIVE?parseTollCatalog(j):compileProfileMatrix(parseTollCatalog(completeV8(j)));recalc();draw();if(step===3)renderPanel();}).catch(()=>status('Catálogo de peajes no disponible; el subtotal se marcará incompleto.'));

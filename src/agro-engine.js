@@ -311,7 +311,11 @@ function calculateMasterFleet(op,routes,catalog){
  }
  function candidate(v,indices){
   const cold=indices.some(i=>plan.legs[i].preservation==='refrigerado');
-  const use=configuredVehicle(v,cold?'refrigerado':'ambiente'),capacity=operationalCapacity(box,use).unitsPerVehicle;
+  const use=configuredVehicle(v,cold?'refrigerado':'ambiente');
+  const weightCapacity=Math.floor(use.payloadKg/(box.capacityKg+box.tareKg)+1e-9);
+  let physicalCapacity=0;try{physicalCapacity=operationalCapacity(box,use).unitsPerVehicle;}catch{}
+  const capacity=op.restrictVolume===true?physicalCapacity:weightCapacity;
+  if(capacity<1)throw Error(op.restrictVolume?'El empaque no cabe por peso, volumen o estiba.':'El peso bruto de una unidad excede la carga útil.');
   const parts=new Map();let distance=0,prev=null,incomplete=false;
   for(const i of indices){
    const leg=plan.legs[i],out=validRoute(routes[leg.key]?.outbound);
@@ -336,7 +340,7 @@ function calculateMasterFleet(op,routes,catalog){
   if(use.allowsTolls===false&&(incomplete||indices.some(i=>parts.get(i).out.source!=='osrm'||!catalog.length||matchCache.get(parts.get(i).out)?.some(x=>x.layer!=='OCULTO'))))throw Error('Cobertura de peajes insuficiente para perfil local');
   const rate=fixedHour(use,t);
   const unitCost=sum(indices.map(i=>{const q=parts.get(i),l=plan.legs[i];const travel=q.outbound.total+(q.returning?.total??0)+q.coldPrep;const h=loading(i,1).hours+unloading(i+1,1).hours+wait(i);return travel+h*(rate+coldRate(use,l.preservation));}));
-  return {vehicle:use,capacity,parts,rate,unitCost,incomplete};
+  return {vehicle:use,capacity,weightCapacity,physicalCapacity,parts,rate,unitCost,incomplete};
  }
  const segments=op.mode==='continuo'?[plan.legs.map((_,i)=>i)]:plan.legs.map((_,i)=>[i]);
  function score(groups,indices){
@@ -356,10 +360,10 @@ function calculateMasterFleet(op,routes,catalog){
   for(const v of p.vehicles){if(!auto&&v.id!==wanted)continue;try{candidates.push(candidate(v,indices));}catch(err){reason=err.message;}}
   if(!candidates.length)throw Error('Sin vehículo compatible. '+(auto?'Comprueba las dimensiones del empaque, el recorrido y la conservación.':reason));
   let solution;
-  if(auto)solution=selectFleet(candidates,demand,groups=>score(groups,indices));
+  if(auto)solution=selectFleet(candidates,demand,groups=>score(groups,indices),{capacityFirst:true});
   else {const g=candidates[0],count=Math.ceil(demand/g.capacity);solution={groups:count?[{...g,count}]:[],method:'vehículo personalizado',evaluated:1};}
   const groups=solution.groups;
-  if(auto)warnings.push('Flota recomendada: menor costo calculado entre '+solution.evaluated+' configuraciones evaluadas ('+solution.method+'). La búsqueda mixta no garantiza óptimo global cuando los tiempos conjuntos no son aditivos.');
+  if(auto)warnings.push('Flota recomendada por '+(op.restrictVolume?'peso, volumen y estiba':'peso bruto')+': menor número de vehículos y menor capacidad útil sobrante entre '+solution.evaluated+' configuraciones evaluadas; costo como desempate. Búsqueda mixta acotada para cargas grandes.');
   if(groups.some(g=>g.incomplete))warnings.push('La recomendación se basa en subtotales condicionados; los peajes sin tarifa no se tratan como gratuitos.');
   selected.push({indices,groups,fallback:candidates[0].vehicle});
  }
@@ -375,9 +379,11 @@ function calculateMasterFleet(op,routes,catalog){
  }
  for(const {indices,groups,fallback} of selected)for(const i of indices){
   const leg=plan.legs[i],out=validRoute(routes[leg.key]?.outbound),count=sum(groups.map(g=>g.count)),outbound=aggregateTravel(groups,i,'outbound'),ot=aggregateTolls(groups,i,'ot');
-  const fleet=groups.map(g=>({id:g.vehicle.id,name:g.vehicle.name,count:g.count,capacity:g.capacity,vehicle:g.vehicle}));
+  const fleet=groups.map(g=>({id:g.vehicle.id,name:g.vehicle.name,count:g.count,capacity:g.capacity,weightCapacity:g.weightCapacity,physicalCapacity:g.physicalCapacity,vehicle:g.vehicle}));
   const coldPrep=sum(groups.map(g=>g.parts.get(i).coldPrep*g.count)),coldPrepHours=Math.max(0,...groups.map(g=>g.parts.get(i).coldPrepHours));
-  const row={...leg,vehicle:groups[0]?.vehicle??fallback,fleet,count,out,outbound,ot,coldPrep,coldPrepHours,fixed:0,cost:outbound.total+coldPrep,incomplete:groups.some(g=>g.parts.get(i).missing)};
+  const physicalUnits=sum(fleet.map(g=>g.physicalCapacity*g.count)),weightUnits=sum(fleet.map(g=>g.weightCapacity*g.count));
+  if(!op.restrictVolume&&physicalUnits<leg.units)warnings.push('Tramo '+(i+1)+': '+leg.units+' empaques; capacidad estimada por estiba '+physicalUnits+'. Active la restricción por volumen si desea exigir que todos quepan físicamente.');
+  const row={...leg,vehicle:groups[0]?.vehicle??fallback,fleet,count,out,outbound,ot,coldPrep,coldPrepHours,fixed:0,cost:outbound.total+coldPrep,incomplete:groups.some(g=>g.parts.get(i).missing),weightUnits,physicalUnits,volumeRestricted:op.restrictVolume===true};
   if(dedicated){const back=validRoute(routes[leg.key]?.returning),bt=aggregateTolls(groups,i,'bt'),returning=aggregateTravel(groups,i,'returning');Object.assign(row,{back,bt,returning,cost:row.cost+returning.total});}
   results[i]=row;
  }
