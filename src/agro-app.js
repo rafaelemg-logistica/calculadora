@@ -163,7 +163,7 @@ function renderResult(){
   const data=roundedCostRows(rows,total);
   return '<div class="table-scroll"><table class="cost-detail"><thead><tr>'+heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+data.map(x=>'<tr data-cost-cop="'+x.displayCOP+'">'+x.cells.map(c=>'<td>'+esc(c)+'</td>').join('')+'<td>'+cop(x.displayCOP)+'</td></tr>').join('')+'</tbody><tfoot><tr data-total-cop="'+Math.round(total)+'"><th scope="row" colspan="'+(heads.length-1)+'">'+esc(totalLabel)+'</th><td>'+cop(Math.round(total))+'</td></tr></tfoot></table></div>';
  };
- const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):'Excluido por usuario')+(x.observation?' · '+x.observation:''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
+ const tollTable=l=>'<h3>Peajes por estación</h3>'+(['auto',undefined].includes(l.settings?.tollMode)?tbl(['Estación','Categoría','Tarifa por vehículo','Estado','Costo de todos los vehículos'],l.ot.entries.map(x=>[x.name,x.categoryResolved?x.category:'No estimable',x.rateCOP===null?'Sin tarifa':cop(x.rateCOP),(x.enabled?(x.rateCOP===null?'Sin valor estimable':x.documentedNoCharge&&x.rateCOP===0?'Sin cobro según base':'Incluido (estimado)'):(x.duplicateBoundary?'Paso incluido en tramo anterior':x.layer==='OCULTO'||x.retired?'Excluido según V8':'Excluido del presupuesto'))+(x.observation?' · '+x.observation:''),x.enabled&&x.rateCOP===null?'Sin estimar':cop(x.enabled?x.rateCOP*l.count:0)]))+'<p class="detail-note">Peajes incluidos: '+cop(l.outbound.tolls)+'. Los importes faltantes no se suman. La cercanía no certifica el paso real.</p>':'<p>Peajes ingresados manualmente: '+cop(l.outbound.tolls)+'</p>');
  const tollTotal=r.legs.reduce((sum,l)=>sum+l.outbound.tolls,0),tollMissing=r.legs.reduce((sum,l)=>sum+l.ot.missing.length,0),tollReview=r.legs.reduce((sum,l)=>sum+(l.ot.review?.length??0),0);
  const generalRows=[
   {cells:['Servicios, cargue, descargue, espera y frío en los lugares'],cost:r.nodeCost},
@@ -181,7 +181,7 @@ function renderResult(){
  '<p class="detail-note">El costo del vehículo durante las operaciones y esperas no es un cobro adicional al total: ya está incluido. Las horas de los servicios y las del vehículo pueden coincidir; no se deben sumar como duración del envío.</p></details>').join('')+'</div>'+
  '<div class="result-card"><h2>Costos por tramo</h2>'+tbl(['Tramo','Tipo de vehículo','Vehículos','Distancia km','Kg perdidos','Peajes de todos los vehículos','Costo'],r.legs.map(l=>[label(byId(l.from))+' → '+label(byId(l.to)),l.vehicle.name,l.count,fmt(l.out.distanceKm),fmt(l.transitLoss),cop(l.outbound.tolls),cop(l.cost)]))+
  r.legs.map(l=>'<details class="leg-cost-detail"><summary>'+esc(label(byId(l.from))+' → '+label(byId(l.to)))+' <strong>'+cop(l.cost)+'</strong></summary>'+
- costTable(['Componente','Costo'],legCostRows(l).map(x=>({cells:[x.name],cost:x.cost})),l.cost,'Costo del tramo')+(l.outbound.terrain?'<h3>Caracterización del terreno</h3>'+tbl(['Condición','km'],Object.entries(l.outbound.terrain.km).map(([k,d])=>[k,fmt(d,2)]))+'<p>Cobertura: '+fmt(l.outbound.coverage*100,1)+' %. Sensibilidad del combustible / energía: '+cop(l.outbound.energyLow)+' – '+cop(l.outbound.energyHigh)+'. Costo fijo: '+cop(l.outbound.rates.fixedHour)+'/h; desgaste: '+cop(l.outbound.rates.wear)+'/km.</p>':'')+tollTable(l)+'</details>').join('')+'</div>'+
+ costTable(['Componente','Costo'],legCostRows(l).map(x=>({cells:[x.name],cost:x.cost})),l.cost,'Costo del tramo')+(l.outbound.terrain?'<h3>Caracterización del terreno</h3>'+tbl(['Condición','km'],Object.entries(l.outbound.terrain.km).map(([k,d])=>[k,fmt(d,2)]))+'<p>Fuente geográfica: '+esc(l.outbound.terrain.method??'Consumo de referencia (sin caracterización disponible)')+'. Cobertura: '+fmt(l.outbound.coverage*100,1)+' %. Sensibilidad del combustible / energía: '+cop(l.outbound.energyLow)+' – '+cop(l.outbound.energyHigh)+'. Costo fijo: '+cop(l.outbound.rates.fixedHour)+'/h; desgaste: '+cop(l.outbound.rates.wear)+'/km.</p>':'')+tollTable(l)+'</details>').join('')+'</div>'+
  '<div class="result-card"><h2>Condiciones del cálculo</h2><p>Modelo paramétrico propio inspirado en SICE-TAC; no es una tarifa oficial. Los perfiles vehiculares son escenarios, no homologaciones. Registra cada pérdida una sola vez. La transformación se cobra como servicio, sin cambiar el producto.</p>'+r.warnings.map(w=>'<p class="warn">'+esc(w)+'</p>').join('')+'</div>';
 }
 function recalc(){
@@ -223,7 +223,7 @@ function draw(){
  const s=op.legs[key]??{},points=new Map();
  for(const [dir,f] of [['outbound','tollOut']]){
   const sel=tollSelection(matchTollsToRoute(row[dir],catalog,v?.tollCategory??'I'),s[f]??{},tollVehicleKey(v));
-  for(const t of sel.entries){const p=points.get(t.id)??{t,labels:[],included:false};p.labels.push((s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'revisar / no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP)));if(t.observation)p.labels.push(t.observation);p.included||=t.enabled&&t.rateCOP!==null;points.set(t.id,p);}
+  for(const t of sel.entries){const p=points.get(t.id)??{t,labels:[],included:false};p.labels.push((s.tollMode==='manual'?'valor manual del tramo':!t.enabled?'no incluido':t.rateCOP===null?'sin tarifa':cop(t.rateCOP)));if(t.observation)p.labels.push(t.observation);p.included||=t.enabled&&t.rateCOP!==null;points.set(t.id,p);}
  }
  for(const {t,labels,included} of points.values())L.circleMarker([t.lat,t.lng],{radius:5,color:'#fff',weight:1,fillColor:t.observation?'#d18b29':included?'#b18c14':'#8491a5',fillOpacity:1}).bindTooltip(esc(t.name)+' · '+esc(labels.join(' · '))).addTo(layers);
  }
@@ -257,7 +257,7 @@ async function characterize(key,route,token){
  const terrain=await enrichRoute(route).catch(()=>null);
  if(token!==sequence||!terrain)return;
  route.terrain=terrain;
- if(routes[key]?.outbound===route){recalc();if(step===3)renderPanel();}
+ if(routes[key]?.outbound===route){recalc();}
 }
 async function refresh(){
  const token=++sequence;routes={};choices={};fitNeeded=true;

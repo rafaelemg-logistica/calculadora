@@ -4,7 +4,7 @@ import {energyCost,unknownTerrain,FACTORS} from './terrain.js';
 // id, familia, referencia, ejes, PBV, carga kg, energético, grupo, consumo, unidad,
 // inversión chasis COP, adecuación, vida meses, factor salario, SOAT, horas, km plan, otros fijos mes, clase peaje.
 const rows=[
- ['MOTO_CAR','Motocarro · 0,5 t','Bajaj Maxima Cargo',3,null,450,'Gasolina','LIV',60,'km/gal',24230000,0,84,1,386900,176,24000,150000,'MOTO'],
+ ['MOTO_CAR','Motocarro · 0,5 t','Bajaj Maxima Cargo',2,null,450,'Gasolina','LIV',60,'km/gal',24230000,0,84,1,386900,176,24000,150000,'MOTO'],
  ['VAN_N400','Furgoneta · 0,7–0,8 t','Chevrolet N400 Cargo',2,1920,620,'Gasolina','LIV',35,'km/gal',90560000,0,120,1,888400,176,30000,200000,'LIG'],
  ['VAN_KANGOO','Furgoneta · 0,7–0,8 t','Renault Kangoo Express',2,1900,650,'Gasolina','LIV',35,'km/gal',80990000,0,120,1,888400,176,30000,200000,'LIG'],
  ['PICK_SR','Pickup · 0,4–0,6 t','Toyota Hilux SR',2,2800,504,'Gasolina','LIV',22,'km/gal',196500000,1500000,120,1,1110300,176,30000,200000,'LIG'],

@@ -153,7 +153,16 @@ export function calculateAgro(op,routes,catalog=[]){
   const out=validRoute(routes[leg.key]?.outbound);
   const count=plan.fleet??leg.required;
   totalVehicles+=op.mode==='relevo'?count:i===0?count:0;
-  const ot=toll(out,leg,catalog);
+  let ot=toll(out,leg,catalog);
+  // Una estación repetida justo en el límite de dos tramos de una flota continua
+  // constituye un único paso presupuestado. No deducir viajes separados ni estaciones distintas.
+  if(leg.vehicle.profileVersion===3&&op.mode==='continuo'&&i>0&&(leg.settings.tollMode??'auto')==='auto'){
+   const prev=results.at(-1);if(prev.out.source==='osrm'&&out.source==='osrm'&&(prev.settings.tollMode??'auto')==='auto'){
+    const nearEnd=new Set(prev.ot.entries.filter(x=>x.enabled&&(1-x.position)*prev.out.distanceKm<=.35).map(x=>x.id));
+    const entries=ot.entries.map(x=>x.enabled&&nearEnd.has(x.id)&&x.position*out.distanceKm<=.35?{...x,enabled:false,duplicateBoundary:true,observation:'Paso ya presupuestado en el tramo anterior'}:x);
+    ot={...ot,entries,perTrip:sum(entries.filter(x=>x.enabled).map(x=>x.rateCOP??0)),missing:entries.filter(x=>x.enabled&&x.rateCOP===null).map(x=>x.name),included:entries.filter(x=>x.enabled)};
+   }
+  }
   const outbound=costTravel(out,leg,count,leg.kg+leg.units*box.tareKg,p,ot,leg.preservation==='refrigerado');
   const fixed=leg.vehicle.profileVersion===3?0:(op.mode==='relevo'||i===0)?count*t.serviceFixedCOP*leg.vehicle.costFactor:0;
   if(leg.vehicle.profileVersion===3){
@@ -187,8 +196,8 @@ export function calculateAgro(op,routes,catalog=[]){
   const seen=new Map(),groups=new Map();
   for(const l of results){
    for(const x of l[side].entries??[]){
-    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos ('+'ida'+'); revisa si corresponde a un solo paso.');seen.set(x.id,l.key);}
-    if(x.chargeGroup){const previous=groups.get(x.chargeGroup);if(previous&&previous.key!==l.key&&previous.id!==x.id)warnings.push('Grupo de cobro '+x.chargeGroup+' en varios tramos: verifica condiciones del segundo paso.');groups.set(x.chargeGroup,{key:l.key,id:x.id});}
+    if(x.enabled){if(seen.has(x.id))warnings.push('Peaje '+x.name+' aparece en varios tramos; se presupuestan pasos separados fuera del límite de tramo.');seen.set(x.id,l.key);}
+    if(x.chargeGroup){const previous=groups.get(x.chargeGroup);if(previous&&previous.key!==l.key&&previous.id!==x.id)warnings.push('Grupo de cobro '+x.chargeGroup+' en varios tramos: no se presume descuento sin condiciones documentadas.');groups.set(x.chargeGroup,{key:l.key,id:x.id});}
    }
   }
  }

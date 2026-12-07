@@ -61,6 +61,7 @@ try{
   const q=u.searchParams.get('q'),p=places[q];
   return json(route,p?[{lat:String(p[0]),lon:String(p[1]),address:{town:q,state:'Colombia'},display_name:q+', Colombia'}]:[]);
  });
+ await page.route('https://geoportal.dane.gov.co/**',route=>json(route,{type:'FeatureCollection',features:[]}));
  await page.route('https://overpass-api.de/**',route=>json(route,{elements:[]}));
  await page.route('https://api.opentopodata.org/**',route=>json(route,{status:'ERROR'}));
  await page.route('https://router.project-osrm.org/**',route=>{
