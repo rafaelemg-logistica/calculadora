@@ -30,5 +30,28 @@ try{
  }
  await product.selectOption('generic');assert.ok(await page.locator('[data-op="customProduct"]').isVisible());
  const p=catalogProducts[0];await product.selectOption(p.id);const r=recommendations(p.id,p.defaultState)[0];const edited=r.kg_sugerido/2;await kg.fill(String(edited));await qty.fill('3');await page.reload({waitUntil:'domcontentloaded'});await product.waitFor();assert.equal(Number(await kg.inputValue()),edited);assert.equal(await qty.inputValue(),'3');assert.deepEqual(errors,[]);
- console.log('Catálogo real: productos, estados, alternativas, valores, cantidades y restauración aprobados.');
+ // Real master: load a complete saved scenario (the geographic services are blocked).
+ await page.evaluate(()=>{const key='calculadora-agrologistica-v1',op=JSON.parse(localStorage.getItem(key));op.nodes[0].name='Origen';op.nodes[0].lat=4;op.nodes[0].lng=-74;op.nodes[1].name='Destino';op.nodes[1].lat=4.2;op.nodes[1].lng=-74;op.packageCount=300;op.fleetMode='auto';localStorage.setItem(key,JSON.stringify(op));});
+ await page.reload({waitUntil:'domcontentloaded'});await product.waitFor();
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('[data-op="fleetMode"]').waitFor();
+ assert.equal(await page.locator('[data-op="fleetMode"]').inputValue(),'auto');
+ await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración recomendada'));
+ assert.equal(await page.locator('[data-op="vehicleId"]').count(),0);
+ await page.locator('[data-op="fleetMode"]').selectOption('manual');
+ const vehicles=page.locator('[data-op="vehicleId"]');
+ await vehicles.waitFor();
+ assert.equal(await vehicles.locator('option').count(),16);
+ assert.equal(await vehicles.locator('option[value="P0300_D"]').count(),1);
+ assert.doesNotMatch(await vehicles.innerText(),/Electricidad|Foton|Nissan|Hilux/i);
+ await vehicles.selectOption('C9000_D');
+ await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración personalizada'));
+ await page.locator('#next').click();
+ await page.locator('#result-summary .metric-total').waitFor();
+ assert.match(await page.locator('#result-breakdown').innerText(),/9\.800|9.800|9800/);
+ await page.locator('#steps [data-step="3"]').click();
+ await page.locator('[data-op="fleetMode"]').selectOption('auto');
+ await page.waitForFunction(()=>document.querySelector('#fleet-suggestion')?.textContent.includes('Configuración recomendada'));
+ assert.deepEqual(errors,[]);
+ console.log('Catálogo real y selección de flota: aprobado.');
 }finally{if(browser)await browser.close();server.kill();}
